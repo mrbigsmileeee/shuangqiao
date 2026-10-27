@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
@@ -17,23 +18,36 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 @SuppressLint("MissingPermission")
-class AncsGattClient(context: Context) {
+class AncsGattClient(context: Context) : AncsTransport {
     private val appContext = context.applicationContext
+    private val bluetoothManager = appContext.getSystemService(BluetoothManager::class.java)
     private val mutableState = MutableStateFlow<AncsConnectionState>(AncsConnectionState.Idle)
     private val mutableLogs = MutableStateFlow<List<AncsLogEntry>>(emptyList())
 
     val state: StateFlow<AncsConnectionState> = mutableState.asStateFlow()
     val logs: StateFlow<List<AncsLogEntry>> = mutableLogs.asStateFlow()
 
+    private var eventListener: (AncsTransportEvent) -> Unit = {}
     private var activeGatt: BluetoothGatt? = null
     private var subscriptionPlan: AncsSubscriptionPlan? = null
     private var notificationSource: BluetoothGattCharacteristic? = null
     private var dataSource: BluetoothGattCharacteristic? = null
 
+    override fun setEventListener(listener: (AncsTransportEvent) -> Unit) {
+        eventListener = listener
+    }
+
+    override fun connect(deviceAddress: String): Result<Unit> = runCatching {
+        val device = bluetoothManager?.adapter?.bondedDevices
+            ?.firstOrNull { it.address == deviceAddress }
+            ?: error("Selected device is no longer bonded")
+        connect(device)
+    }
+
     fun connect(device: BluetoothDevice) {
         closeActiveGatt()
-        mutableState.value = AncsConnectionState.Connecting
-        log("Connecting to ${device.address}")
+        transition(AncsConnectionState.Connecting)
+        log("Connecting to selected paired device")
         activeGatt = device.connectGatt(
             appContext,
             false,
@@ -43,17 +57,13 @@ class AncsGattClient(context: Context) {
     }
 
     fun disconnect() {
-        val gatt = activeGatt
-        activeGatt = null
-        subscriptionPlan = null
-        notificationSource = null
-        dataSource = null
-        if (gatt != null) {
-            gatt.disconnect()
-            gatt.close()
-        }
-        mutableState.value = AncsConnectionState.Disconnected("requested by user")
+        closeActiveGatt()
+        transition(AncsConnectionState.Disconnected("requested by user"))
         log("Disconnected by user")
+    }
+
+    override fun close() {
+        closeActiveGatt()
     }
 
     private val callback = object : BluetoothGattCallback() {
@@ -66,7 +76,7 @@ class AncsGattClient(context: Context) {
 
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> {
-                    mutableState.value = AncsConnectionState.DiscoveringServices
+                    transition(AncsConnectionState.DiscoveringServices)
                     log("Connected; discovering services")
                     if (!gatt.discoverServices()) {
                         fail(gatt, "Could not start service discovery")
@@ -75,7 +85,7 @@ class AncsGattClient(context: Context) {
 
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     close(gatt)
-                    mutableState.value = AncsConnectionState.Disconnected("remote device closed")
+                    transition(AncsConnectionState.Disconnected("remote device closed"))
                     log("Remote device disconnected")
                 }
             }
@@ -103,7 +113,7 @@ class AncsGattClient(context: Context) {
             }
 
             subscriptionPlan = AncsSubscriptionPlan()
-            mutableState.value = AncsConnectionState.Subscribing
+            transition(AncsConnectionState.Subscribing)
             log("ANCS discovered; subscribing to characteristics")
             subscribeCurrent(gatt)
         }
@@ -127,7 +137,7 @@ class AncsGattClient(context: Context) {
             }
 
             if (next == null) {
-                mutableState.value = AncsConnectionState.Ready
+                transition(AncsConnectionState.Ready)
                 log("ANCS subscriptions ready")
             } else {
                 subscribeCurrent(gatt)
@@ -201,6 +211,7 @@ class AncsGattClient(context: Context) {
         if (!isActive(gatt) || characteristicUuid != AncsUuids.NOTIFICATION_SOURCE) return
         NotificationSourceParser.parse(value)
             .onSuccess { event ->
+                eventListener(AncsTransportEvent.NotificationReceived(event))
                 log(
                     "Notification event=${event.eventId} flags=${event.eventFlags} " +
                         "category=${event.categoryId} count=${event.categoryCount} " +
@@ -213,16 +224,14 @@ class AncsGattClient(context: Context) {
     private fun isActive(gatt: BluetoothGatt): Boolean = activeGatt === gatt
 
     private fun fail(gatt: BluetoothGatt, message: String) {
-        mutableState.value = AncsConnectionState.Failed(message)
+        transition(AncsConnectionState.Failed(message))
         log(message)
         close(gatt)
     }
 
     private fun close(gatt: BluetoothGatt) {
         if (activeGatt === gatt) activeGatt = null
-        subscriptionPlan = null
-        notificationSource = null
-        dataSource = null
+        clearCharacteristics()
         gatt.close()
     }
 
@@ -232,14 +241,24 @@ class AncsGattClient(context: Context) {
             gatt.disconnect()
             gatt.close()
         }
+        clearCharacteristics()
+    }
+
+    private fun clearCharacteristics() {
         subscriptionPlan = null
         notificationSource = null
         dataSource = null
     }
 
+    private fun transition(state: AncsConnectionState) {
+        mutableState.value = state
+        eventListener(AncsTransportEvent.StateChanged(state))
+    }
+
     private fun log(message: String) {
-        mutableLogs.value = (mutableLogs.value + AncsLogEntry(System.currentTimeMillis(), message))
-            .takeLast(MAX_LOG_ENTRIES)
+        val entry = AncsLogEntry(System.currentTimeMillis(), message)
+        mutableLogs.value = (mutableLogs.value + entry).takeLast(MAX_LOG_ENTRIES)
+        eventListener(AncsTransportEvent.Log(entry))
     }
 
     private companion object {
