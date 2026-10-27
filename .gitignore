@@ -1,0 +1,8 @@
+.gradle/
+**/build/
+.idea/
+local.properties
+work/
+outputs/
+.superpowers/sdd/
+*.iml
