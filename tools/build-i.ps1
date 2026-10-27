@@ -41,11 +41,15 @@ $env:Path = @(
     "C:\Windows"
 ) -join ";"
 
-$gradleTasks = switch ($Task) {
-    "test" { @(':app:testDebugUnitTest') }
-    "build" { @(':app:assembleDebug') }
-    "verify" { @(':app:testDebugUnitTest', ':app:lintDebug', ':app:assembleDebug') }
-}
+$gradleTasks = @(
+    switch ($Task) {
+        "test" { ':app:testDebugUnitTest' }
+        "build" { ':app:assembleDebug' }
+        "verify" { ':app:testDebugUnitTest'; ':app:lintDebug'; ':app:assembleDebug' }
+    }
+)
+$gradleArgs = @('-p', $projectRoot) + $gradleTasks + @('--warning-mode', 'none')
 
-& $gradle -p $projectRoot @gradleTasks --warning-mode none
+& $gradle @gradleArgs
 exit $LASTEXITCODE
+
