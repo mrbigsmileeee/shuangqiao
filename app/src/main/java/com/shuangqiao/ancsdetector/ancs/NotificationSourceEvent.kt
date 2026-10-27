@@ -8,9 +8,12 @@ package com.shuangqiao.ancsdetector.ancs
  * so the UID must never be used as a cross-session deduplication key.
  */
 data class NotificationSourceEvent(
+    /** Event type from byte 0: 0 Added, 1 Modified, 2 Removed. */
     val eventId: Int,
+    /** Independent bit field from byte 1; it never identifies Added, Modified, or Removed. */
     val eventFlags: Int,
     val categoryId: Int,
+    /** Current active notification count for [categoryId], after this event is applied. */
     val categoryCount: Int,
     val notificationUid: Long,
 ) {

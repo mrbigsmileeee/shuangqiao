@@ -22,8 +22,19 @@ class NotificationSourceEventTest {
         assertFalse(event(flags = 0x10, uid = 0xFFFFFFFFL).isPreExisting)
     }
 
-    private fun event(flags: Int, uid: Long) = NotificationSourceEvent(
-        eventId = 0,
+    @Test
+    fun `event id is independent from event flags and pre-existing semantics`() {
+        val added = event(eventId = 0, flags = 0x10, uid = 26)
+        val removed = event(eventId = 2, flags = 0x10, uid = 26)
+
+        assertFalse(added.isPreExisting)
+        assertFalse(removed.isPreExisting)
+        assertTrue(added.eventFlags == removed.eventFlags)
+        assertTrue(added.eventId != removed.eventId)
+    }
+
+    private fun event(eventId: Int = 0, flags: Int, uid: Long) = NotificationSourceEvent(
+        eventId = eventId,
         eventFlags = flags,
         categoryId = 0,
         categoryCount = 1,
