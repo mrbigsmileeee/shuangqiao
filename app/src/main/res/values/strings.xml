@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">双桥</string>
+    <string name="app_title">双桥 · ANCS 连接探测器</string>
+    <string name="initial_state">连接状态：Idle</string>
+    <string name="connection_state">连接状态：%1$s</string>
+    <string name="no_device_selected">尚未选择已配对设备</string>
+    <string name="choose_device">选择已配对的 iPhone</string>
+    <string name="choose_bonded_device">选择已配对设备</string>
+    <string name="connect">连接</string>
+    <string name="disconnect">断开</string>
+    <string name="event_log">ANCS 事件日志</string>
+    <string name="no_events_yet">尚未收到事件</string>
+    <string name="bluetooth_permission_denied">未授予“附近设备”权限，无法连接</string>
+    <string name="bluetooth_disabled">蓝牙仍处于关闭状态</string>
+    <string name="bluetooth_unavailable">此设备没有可用的蓝牙适配器</string>
+    <string name="no_bonded_devices">没有已配对设备，请先在系统蓝牙设置中配对 iPhone</string>
+    <string name="connection_failed">连接失败</string>
+</resources>
