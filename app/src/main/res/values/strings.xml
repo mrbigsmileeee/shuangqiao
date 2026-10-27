@@ -15,4 +15,7 @@
     <string name="bluetooth_unavailable">此设备没有可用的蓝牙适配器</string>
     <string name="no_bonded_devices">没有已配对设备，请先在系统蓝牙设置中配对 iPhone</string>
     <string name="connection_failed">连接失败</string>
+    <string name="connection_channel_name">连接状态</string>
+    <string name="connection_channel_description">保持与已配对 iPhone 的本地蓝牙连接</string>
 </resources>
+

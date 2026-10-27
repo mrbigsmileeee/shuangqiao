@@ -29,6 +29,10 @@ sealed interface AncsConnectionState {
         override val label: String = "蓝牙已关闭"
     }
 
+    data object PermissionRequired : AncsConnectionState {
+        override val label: String = "需要附近设备权限"
+    }
+
     data class WaitingToRetry(
         val attempt: Int,
         val delayMillis: Long,
@@ -46,3 +50,4 @@ sealed interface AncsConnectionState {
         override val isTerminal: Boolean = true
     }
 }
+

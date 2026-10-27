@@ -27,6 +27,7 @@ class AncsConnectionStateTest {
             AncsConnectionState.Subscribing,
             AncsConnectionState.Ready,
             AncsConnectionState.BluetoothOff,
+            AncsConnectionState.PermissionRequired,
             AncsConnectionState.WaitingToRetry(attempt = 3, delayMillis = 4_000),
         )
 
@@ -39,6 +40,7 @@ class AncsConnectionStateTest {
                 "Subscribing",
                 "Ready",
                 "蓝牙已关闭",
+                "需要附近设备权限",
                 "重连等待中（第 3 次，4s 后）",
             ),
             states.map { it.label },

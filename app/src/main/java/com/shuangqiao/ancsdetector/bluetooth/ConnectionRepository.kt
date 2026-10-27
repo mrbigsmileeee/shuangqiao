@@ -54,6 +54,14 @@ class ConnectionRepository(
         log("Connection aborted reason=${sanitize(message)}")
     }
 
+    fun onPermissionRequired() {
+        cancelRetry()
+        transport.close()
+        mutableIntent.value = ConnectionIntent.Idle
+        mutableState.value = AncsConnectionState.PermissionRequired
+        log("Connection blocked reason=PermissionRequired")
+    }
+
     fun retryNow() {
         if (!hasConnectionIntent() || !bluetoothAvailable) return
         cancelRetry()
@@ -118,6 +126,7 @@ class ConnectionRepository(
             is AncsConnectionState.Failed -> scheduleBackoffRetry(DisconnectReason.GattFailed)
             is AncsConnectionState.Disconnected -> scheduleBackoffRetry(DisconnectReason.RemoteClosed)
             AncsConnectionState.BluetoothOff,
+            AncsConnectionState.PermissionRequired,
             is AncsConnectionState.WaitingToRetry,
             AncsConnectionState.Idle,
             -> Unit
@@ -205,3 +214,4 @@ class ConnectionRepository(
         val BLUETOOTH_ADDRESS = Regex("(?i)\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b")
     }
 }
+
