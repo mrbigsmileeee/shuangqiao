@@ -19,19 +19,29 @@ class AncsConnectionStateTest {
     }
 
     @Test
-    fun `active states are not terminal`() {
-        val active = listOf(
+    fun `active and recoverable states are not terminal`() {
+        val states = listOf(
             AncsConnectionState.Idle,
             AncsConnectionState.Connecting,
             AncsConnectionState.DiscoveringServices,
             AncsConnectionState.Subscribing,
             AncsConnectionState.Ready,
+            AncsConnectionState.BluetoothOff,
+            AncsConnectionState.WaitingToRetry(attempt = 3, delayMillis = 4_000),
         )
 
-        assertTrue(active.all { !it.isTerminal })
+        assertTrue(states.all { !it.isTerminal })
         assertEquals(
-            listOf("Idle", "Connecting", "Discovering services", "Subscribing", "Ready"),
-            active.map { it.label },
+            listOf(
+                "Idle",
+                "Connecting",
+                "Discovering services",
+                "Subscribing",
+                "Ready",
+                "蓝牙已关闭",
+                "重连等待中（第 3 次，4s 后）",
+            ),
+            states.map { it.label },
         )
     }
 

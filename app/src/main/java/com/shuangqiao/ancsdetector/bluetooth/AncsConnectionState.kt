@@ -25,6 +25,17 @@ sealed interface AncsConnectionState {
         override val label: String = "Ready"
     }
 
+    data object BluetoothOff : AncsConnectionState {
+        override val label: String = "蓝牙已关闭"
+    }
+
+    data class WaitingToRetry(
+        val attempt: Int,
+        val delayMillis: Long,
+    ) : AncsConnectionState {
+        override val label: String = "重连等待中（第 $attempt 次，${delayMillis / 1_000}s 后）"
+    }
+
     data class Failed(val message: String) : AncsConnectionState {
         override val label: String = "Failed: $message"
         override val isTerminal: Boolean = true
