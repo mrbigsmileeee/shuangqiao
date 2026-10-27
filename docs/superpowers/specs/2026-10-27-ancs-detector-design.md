@@ -17,7 +17,7 @@ Build the smallest Android application that proves an Android phone can act as a
 ## Technical defaults
 - Kotlin, native Android Views, one `app` module.
 - `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`.
-- AGP 9.4.1, Kotlin 2.4.10, Gradle 9.8.
+- AGP 9.4.1 with built-in Kotlin, Gradle 9.8.
 - Package: `com.shuangqiao.ancsdetector`.
 - Manual selection from bonded devices for the first milestone; no BLE scan is required.
 - Foreground-only connection for the detector; background foreground-service work begins after the raw-event proof.

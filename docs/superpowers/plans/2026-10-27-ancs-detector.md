@@ -6,7 +6,7 @@
 
 **Architecture:** Keep ANCS UUIDs and packet parsing in a pure Kotlin protocol package. Put Android Bluetooth GATT sequencing behind `AncsGattClient`, expose immutable connection/log state through a ViewModel, and render a minimal single-activity UI using native Views.
 
-**Tech Stack:** Kotlin 2.4.10, Android SDK 36, AGP 9.4.1, Gradle 9.8, JUnit 4.
+**Tech Stack:** AGP 9.4.1 built-in Kotlin, Android SDK 36, Gradle 9.8, JUnit 4.
 
 **Spec:** `docs/superpowers/specs/2026-10-27-ancs-detector-design.md`
 
