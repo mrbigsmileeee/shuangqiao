@@ -5,16 +5,15 @@ import android.app.Application
 import android.bluetooth.BluetoothManager
 import androidx.lifecycle.AndroidViewModel
 import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
-import com.shuangqiao.ancsdetector.bluetooth.AncsGattClient
 import com.shuangqiao.ancsdetector.bluetooth.AncsLogEntry
 import kotlinx.coroutines.flow.StateFlow
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val bluetoothManager = application.getSystemService(BluetoothManager::class.java)
-    private val client = AncsGattClient(application)
+    private val repository = (application as ShuangqiaoApp).connectionRepository
 
-    val state: StateFlow<AncsConnectionState> = client.state
-    val logs: StateFlow<List<AncsLogEntry>> = client.logs
+    val state: StateFlow<AncsConnectionState> = repository.state
+    val logs: StateFlow<List<AncsLogEntry>> = repository.logs
 
     val hasBluetoothAdapter: Boolean
         get() = bluetoothManager?.adapter != null
@@ -35,17 +34,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .sortedWith(compareBy(BondedDeviceItem::name, BondedDeviceItem::address))
 
     @SuppressLint("MissingPermission")
-    fun connect(address: String): Result<Unit> = runCatching {
-        val device = bluetoothManager?.adapter?.bondedDevices
-            ?.firstOrNull { it.address == address }
-            ?: error("Selected device is no longer bonded")
-        client.connect(device)
+    fun prepareConnection(address: String): Result<Unit> = runCatching {
+        val stillBonded = bluetoothManager?.adapter?.bondedDevices
+            ?.any { it.address == address } == true
+        check(stillBonded) { "Selected device is no longer bonded" }
+        repository.prepareConnection(address)
     }
 
-    fun disconnect() = client.disconnect()
+    fun abortConnection(message: String) = repository.abortConnection(message)
 
-    override fun onCleared() {
-        client.disconnect()
-        super.onCleared()
-    }
+    fun onPermissionRequired() = repository.onPermissionRequired()
+
+    fun disconnectByUser() = repository.disconnectByUser()
 }

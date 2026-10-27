@@ -50,4 +50,3 @@ sealed interface AncsConnectionState {
         override val isTerminal: Boolean = true
     }
 }
-
