@@ -12,7 +12,7 @@ import com.shuangqiao.ancsdetector.service.ConnectionNotifications.OTP_CHANNEL_I
 import java.util.UUID
 
 /**
- * Turns a resolved OTP notification into a privacy-safe Android notification.
+ * Automatically copies a resolved OTP and posts a privacy-safe Android notification with a backup copy action.
  *
  * Contract obligations enforced here:
  *  - Content is never shown: the notification text is a fixed automatic-copy confirmation and the
@@ -25,12 +25,16 @@ import java.util.UUID
  *
  * No logging of code/body occurs in this class.
  */
-class SmsOtpPresenter(private val context: Context) {
+class SmsOtpPresenter(
+    private val context: Context,
+    private val clipboardController: ClipboardController,
+) {
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
 
     fun onResolved(data: ResolvedAncsNotification) {
         if (!OtpPresentationPolicy.shouldNotify(data.otp)) return
         val otp = data.otp ?: return
+        clipboardController.write(otp)
         val token = UUID.randomUUID().toString()
         OtpTokenStore.put(token, otp)
         postCopyNotification(token)

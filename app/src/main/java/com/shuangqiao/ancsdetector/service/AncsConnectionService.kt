@@ -25,8 +25,9 @@ import kotlinx.coroutines.launch
 
 class AncsConnectionService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val repository by lazy { (application as ShuangqiaoApp).connectionRepository }
-    private val otpPresenter by lazy { SmsOtpPresenter(applicationContext) }
+    private val app by lazy { application as ShuangqiaoApp }
+    private val repository by lazy { app.connectionRepository }
+    private val otpPresenter by lazy { SmsOtpPresenter(applicationContext, app.clipboardController) }
     private var notificationJob: Job? = null
     private var otpJob: Job? = null
     private var receiverRegistered = false

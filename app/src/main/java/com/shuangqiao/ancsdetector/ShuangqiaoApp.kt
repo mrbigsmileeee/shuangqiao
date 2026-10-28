@@ -5,12 +5,34 @@ import com.shuangqiao.ancsdetector.bluetooth.AncsGattClient
 import com.shuangqiao.ancsdetector.bluetooth.ConnectionRepository
 import com.shuangqiao.ancsdetector.bluetooth.CoroutineRetryScheduler
 import com.shuangqiao.ancsdetector.bluetooth.ReconnectBackoff
+import com.shuangqiao.ancsdetector.history.HistoryRepository
+import com.shuangqiao.ancsdetector.history.SystemClockImpl
+import com.shuangqiao.ancsdetector.service.AndroidClipboardWriter
+import com.shuangqiao.ancsdetector.service.ClipboardController
+import com.shuangqiao.ancsdetector.service.HandlerScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 class ShuangqiaoApp : Application() {
     private val connectionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val clipboardController: ClipboardController by lazy {
+        ClipboardController(
+            writer = AndroidClipboardWriter(this),
+            scheduler = HandlerScheduler(),
+            clock = SystemClockImpl,
+        )
+    }
+
+    val historyRepository: HistoryRepository by lazy {
+        HistoryRepository.fromContext(
+            context = this,
+            otpCopier = clipboardController::write,
+            scope = persistenceScope,
+        )
+    }
 
     val connectionRepository: ConnectionRepository by lazy {
         ConnectionRepository(
