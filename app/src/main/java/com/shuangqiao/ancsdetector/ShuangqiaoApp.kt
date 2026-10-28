@@ -15,6 +15,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 class ShuangqiaoApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        historyRepository.loadFromDisk()
+    }
+
     private val connectionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

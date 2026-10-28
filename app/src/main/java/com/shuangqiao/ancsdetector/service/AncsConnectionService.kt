@@ -27,7 +27,17 @@ class AncsConnectionService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val app by lazy { application as ShuangqiaoApp }
     private val repository by lazy { app.connectionRepository }
-    private val otpPresenter by lazy { SmsOtpPresenter(applicationContext, app.clipboardController) }
+    private val otpPresenter by lazy { SmsOtpPresenter(applicationContext) }
+    private val resolvedDispatcher by lazy {
+        ResolvedNotificationDispatcher(
+            recordStep = app.historyRepository::record,
+            copyStep = { otp ->
+                app.clipboardController.write(otp)
+                Unit
+            },
+            notifyStep = otpPresenter::onResolved,
+        )
+    }
     private var notificationJob: Job? = null
     private var otpJob: Job? = null
     private var receiverRegistered = false
@@ -111,7 +121,7 @@ class AncsConnectionService : Service() {
         if (otpJob != null) return
         otpJob = serviceScope.launch {
             repository.resolvedNotifications.collect { resolved ->
-                otpPresenter.onResolved(resolved)
+                resolvedDispatcher.dispatch(resolved)
             }
         }
     }
