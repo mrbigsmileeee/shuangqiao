@@ -1,5 +1,7 @@
 package com.shuangqiao.ancsdetector.ancs
 
+import com.shuangqiao.ancsdetector.history.HistorySourceResolver
+
 /**
  * Wire constants and limits for the ANCS (Apple Notification Center Service) protocol,
  * matching the P1 contract.
@@ -26,8 +28,16 @@ object AncsProtocol {
     const val EVENT_ID_MODIFIED = 1
     const val EVENT_ID_REMOVED = 2
 
-    /** Only this app identifier is acted upon during P1. */
-    const val MOBILE_SMS_APP_IDENTIFIER = "com.apple.MobileSMS"
+    /** Known iOS app identifiers used by filters and source labels. Attribute fetching accepts every app. */
+    const val MOBILE_SMS_APP_IDENTIFIER = HistorySourceResolver.MOBILE_SMS_APP_IDENTIFIER
+    const val WECHAT_APP_IDENTIFIER = HistorySourceResolver.WECHAT_APP_IDENTIFIER
+    const val QQ_APP_IDENTIFIER = HistorySourceResolver.QQ_APP_IDENTIFIER
+
+    val APP_LABELS: Map<String, String> = HistorySourceResolver.APP_LABELS
+    val TRACKED_APP_IDENTIFIERS: Set<String> = HistorySourceResolver.TRACKED_APP_IDENTIFIERS
+
+    fun deriveSource(appIdentifier: String, title: String): String =
+        HistorySourceResolver.derive(appIdentifier, title)
 
     /** Single response reassembly buffer cap (bytes), per contract. */
     const val DATA_SOURCE_BUFFER_CAPACITY = 8192

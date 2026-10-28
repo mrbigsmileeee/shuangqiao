@@ -26,14 +26,14 @@ import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
  *    [MAX_WRITE_ATTEMPTS] attempts; give up and rebuild the session on persistent failure (rewrite D).
  *  - On timeout, truly rebuild the ANCS session (close + reconnect) instead of pumping on the same
  *    GATT, so stale fragments cannot pollute the next request (contract #9, rewrite C).
- *  - Only act on [AncsProtocol.MOBILE_SMS_APP_IDENTIFIER], extracting the OTP in memory (contract #10/#11).
+ *  - Resolve every real-time app notification for local history, extracting a possible OTP in memory.
  *
  * Threading: every public method must be called from a single serialized thread (the client routes
  * all calls through a main-thread Handler). The class itself performs no synchronization.
  *
  * @param sender writes the Get Notification Attributes command to the Control Point asynchronously.
  * @param timeoutScheduler schedules the in-flight abandonment timer.
- * @param onResolved invoked with an in-memory [ResolvedAncsNotification] for acted-upon apps.
+ * @param onResolved invoked with an in-memory [ResolvedAncsNotification] for every resolved app.
  * @param onSessionRebuildNeeded invoked when the session must be torn down and re-established.
  */
 class AncsAttributeFetcher(
@@ -221,25 +221,23 @@ class AncsAttributeFetcher(
             return
         }
 
-        val appId = response.appIdentifier()
-        if (appId == AncsProtocol.MOBILE_SMS_APP_IDENTIFIER) {
-            val title = response.stringOf(AncsProtocol.ATTR_TITLE).orEmpty()
-            val subtitle = response.stringOf(AncsProtocol.ATTR_SUBTITLE).orEmpty()
-            val message = response.stringOf(AncsProtocol.ATTR_MESSAGE).orEmpty()
-            val otp = OtpExtractor.extract(message)
-                ?: OtpExtractor.extract(subtitle)
-                ?: OtpExtractor.extract(title)
-            onResolved(
-                ResolvedAncsNotification(
-                    notificationUid = response.notificationUid,
-                    appIdentifier = appId,
-                    title = title,
-                    subtitle = subtitle,
-                    message = message,
-                    otp = otp,
-                ),
-            )
-        }
+        val appId = response.appIdentifier().orEmpty()
+        val title = response.stringOf(AncsProtocol.ATTR_TITLE).orEmpty()
+        val subtitle = response.stringOf(AncsProtocol.ATTR_SUBTITLE).orEmpty()
+        val message = response.stringOf(AncsProtocol.ATTR_MESSAGE).orEmpty()
+        val otp = OtpExtractor.extract(message)
+            ?: OtpExtractor.extract(subtitle)
+            ?: OtpExtractor.extract(title)
+        onResolved(
+            ResolvedAncsNotification(
+                notificationUid = response.notificationUid,
+                appIdentifier = appId,
+                title = title,
+                subtitle = subtitle,
+                message = message,
+                otp = otp,
+            ),
+        )
 
         if (dirty) {
             dirty = false

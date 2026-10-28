@@ -14,8 +14,8 @@ class HistoryStore(private val clock: Clock) {
         when (filter) {
             HistoryFilter.ALL -> true
             HistoryFilter.OTP -> record.otp != null
-            HistoryFilter.WECHAT -> record.appIdentifier == WECHAT_APP_IDENTIFIER
-            HistoryFilter.QQ -> record.appIdentifier == QQ_APP_IDENTIFIER
+            HistoryFilter.WECHAT -> record.appIdentifier == HistorySourceResolver.WECHAT_APP_IDENTIFIER
+            HistoryFilter.QQ -> record.appIdentifier == HistorySourceResolver.QQ_APP_IDENTIFIER
         }
     }
 
@@ -51,8 +51,6 @@ class HistoryStore(private val clock: Clock) {
     companion object {
         const val MAX_RECORDS = 50
         const val RETENTION_MILLIS = 3L * 24L * 60L * 60L * 1_000L
-        const val WECHAT_APP_IDENTIFIER = "com.tencent.xin"
-        const val QQ_APP_IDENTIFIER = "com.tencent.mqq"
 
         private val RECORD_ORDER = compareByDescending<HistoryRecord> { it.timestampMillis }
             .thenByDescending { it.id }

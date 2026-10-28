@@ -6,17 +6,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
-import android.os.Build
 import com.shuangqiao.ancsdetector.R
 import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
 import com.shuangqiao.ancsdetector.service.ConnectionNotifications.OTP_CHANNEL_ID
 import java.util.UUID
 
 /**
- * Turns a resolved SMS notification into a privacy-safe Android notification.
+ * Turns a resolved OTP notification into a privacy-safe Android notification.
  *
  * Contract obligations enforced here:
- *  - Content is never shown: the notification text is the fixed string "收到一条验证码" and the
+ *  - Content is never shown: the notification text is a fixed automatic-copy confirmation and the
  *    lock-screen public version is identical (contract #12). No code or body is ever placed in the
  *    notification, ticker, or extras.
  *  - The copy action carries only a random token, resolved to the code in memory by
@@ -30,6 +29,7 @@ class SmsOtpPresenter(private val context: Context) {
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
 
     fun onResolved(data: ResolvedAncsNotification) {
+        if (!OtpPresentationPolicy.shouldNotify(data.otp)) return
         val otp = data.otp ?: return
         val token = UUID.randomUUID().toString()
         OtpTokenStore.put(token, otp)
@@ -51,13 +51,13 @@ class SmsOtpPresenter(private val context: Context) {
         val builder = Notification.Builder(context, OTP_CHANNEL_ID)
             .setSmallIcon(ICON)
             .setContentTitle(TITLE)
-            .setContentText(CONTENT_TEXT)
+            .setContentText(OtpPresentationPolicy.notificationText())
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 Notification.Builder(context, OTP_CHANNEL_ID)
                     .setSmallIcon(ICON)
                     .setContentTitle(TITLE)
-                    .setContentText(CONTENT_TEXT)
+                    .setContentText(OtpPresentationPolicy.notificationText())
                     .build(),
             )
             .setOngoing(false)
@@ -79,7 +79,6 @@ class SmsOtpPresenter(private val context: Context) {
     private companion object {
         const val NOTIFICATION_ID = 1002
         const val TITLE = "双桥"
-        const val CONTENT_TEXT = "收到一条验证码"
         const val ACTION_LABEL = "复制验证码"
         val ICON = R.drawable.ic_bridge_status
     }

@@ -182,14 +182,28 @@ class AncsAttributeFetcherTest {
     }
 
     @Test
-    fun `ignores non sms apps and never resolves them`() {
+    fun `resolves unknown apps so every real time notification can enter history`() {
         val h = Harness()
         h.fetcher.setReady(true)
         h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 1))
-        h.fetcher.onDataSourceFragment(response(1, "com.apple.MobileMail", "code 123456"))
+        h.fetcher.onDataSourceFragment(response(1, "com.douban.frodo", "code 123456"))
 
-        assertEquals(0, h.resolved.size)
-        assertEquals(1, h.sender.records.size) // no further request queued
+        assertEquals(1, h.resolved.size)
+        assertEquals("com.douban.frodo", h.resolved.single().appIdentifier)
+        assertEquals("123456", h.resolved.single().otp)
+        assertEquals(1, h.sender.records.size)
+    }
+
+    @Test
+    fun `resolves ordinary sms even when no otp is extracted`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 2))
+        h.fetcher.onDataSourceFragment(response(2, smsApp, "这是一条普通短信"))
+
+        assertEquals(1, h.resolved.size)
+        assertEquals(smsApp, h.resolved.single().appIdentifier)
+        assertEquals(null, h.resolved.single().otp)
     }
 
     @Test
