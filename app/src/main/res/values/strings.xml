@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">双桥</string>
-    <string name="app_title">双桥 · ANCS 连接探测器</string>
+    <string name="app_title">双桥</string>
     <string name="initial_state">连接状态：Idle</string>
     <string name="connection_state">连接状态：%1$s</string>
     <string name="no_device_selected">尚未选择已配对设备</string>
@@ -8,8 +8,6 @@
     <string name="choose_bonded_device">选择已配对设备</string>
     <string name="connect">连接</string>
     <string name="disconnect">断开</string>
-    <string name="event_log">ANCS 事件日志</string>
-    <string name="no_events_yet">尚未收到事件</string>
     <string name="bluetooth_permission_denied">未授予“附近设备”权限，无法连接</string>
     <string name="bluetooth_disabled">蓝牙仍处于关闭状态</string>
     <string name="bluetooth_unavailable">此设备没有可用的蓝牙适配器</string>
@@ -19,5 +17,18 @@
     <string name="connection_channel_name">连接状态</string>
     <string name="connection_channel_description">保持与已配对 iPhone 的本地蓝牙连接</string>
     <string name="otp_channel_name">验证码通知</string>
-    <string name="otp_channel_description">收到短信验证码时弹出一次性复制通知</string>
+    <string name="otp_channel_description">收到验证码时自动复制并显示提醒</string>
+    <string name="latest_otp_title">最近验证码</string>
+    <string name="no_otp_yet">等待验证码</string>
+    <string name="auto_copy_hint">到达后自动复制，保留 2 分钟</string>
+    <string name="otp_remaining_seconds">剪贴板剩余 %1$d 秒</string>
+    <string name="otp_copy_expired">复制已过期</string>
+    <string name="copy_otp">复制</string>
+    <string name="otp_copied">验证码已复制</string>
+    <string name="otp_copy_failed">验证码不可用</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_otp">验证码</string>
+    <string name="filter_wechat">微信</string>
+    <string name="filter_qq">QQ</string>
+    <string name="history_empty">暂无历史通知</string>
 </resources>

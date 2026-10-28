@@ -8,7 +8,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Button
+import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -16,21 +18,30 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
+import com.shuangqiao.ancsdetector.history.HistoryFilter
 import com.shuangqiao.ancsdetector.service.AncsConnectionService
 import com.shuangqiao.ancsdetector.ui.BluetoothPermissionPolicy
 import com.shuangqiao.ancsdetector.ui.ConnectionUiPolicy
+import com.shuangqiao.ancsdetector.ui.HistoryListAdapter
+import com.shuangqiao.ancsdetector.ui.OtpCardState
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     private lateinit var statusText: TextView
     private lateinit var selectedDeviceText: TextView
-    private lateinit var logText: TextView
+    private lateinit var latestOtpSourceText: TextView
+    private lateinit var latestOtpCodeText: TextView
+    private lateinit var latestOtpCountdownText: TextView
+    private lateinit var latestOtpCopyButton: Button
     private lateinit var connectButton: Button
     private lateinit var disconnectButton: Button
+    private lateinit var filterAllButton: Button
+    private lateinit var filterOtpButton: Button
+    private lateinit var filterWechatButton: Button
+    private lateinit var filterQqButton: Button
+    private lateinit var historyAdapter: HistoryListAdapter
     private var selectedAddress: String? = null
     private var pendingBluetoothAction: PendingBluetoothAction? = null
     private var notificationPermissionPending = false
@@ -74,13 +85,35 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        bindViews()
+        bindActions()
+        observeViewModel()
+    }
 
+    private fun bindViews() {
         statusText = findViewById(R.id.statusText)
         selectedDeviceText = findViewById(R.id.selectedDeviceText)
-        logText = findViewById(R.id.logText)
+        latestOtpSourceText = findViewById(R.id.latestOtpSourceText)
+        latestOtpCodeText = findViewById(R.id.latestOtpCodeText)
+        latestOtpCountdownText = findViewById(R.id.latestOtpCountdownText)
+        latestOtpCopyButton = findViewById(R.id.latestOtpCopyButton)
         connectButton = findViewById(R.id.connectButton)
         disconnectButton = findViewById(R.id.disconnectButton)
+        filterAllButton = findViewById(R.id.filterAllButton)
+        filterOtpButton = findViewById(R.id.filterOtpButton)
+        filterWechatButton = findViewById(R.id.filterWechatButton)
+        filterQqButton = findViewById(R.id.filterQqButton)
 
+        historyAdapter = HistoryListAdapter(this) { record ->
+            showCopyResult(viewModel.copyOtp(record.id))
+        }
+        findViewById<ListView>(R.id.historyListView).apply {
+            adapter = historyAdapter
+            emptyView = findViewById(R.id.historyEmptyText)
+        }
+    }
+
+    private fun bindActions() {
         findViewById<Button>(R.id.chooseDeviceButton).setOnClickListener {
             ensureBluetoothReady(PendingBluetoothAction.SHOW_DEVICES)
         }
@@ -94,7 +127,17 @@ class MainActivity : ComponentActivity() {
             stopService(Intent(this, AncsConnectionService::class.java))
             renderControls(viewModel.state.value)
         }
+        latestOtpCopyButton.setOnClickListener {
+            val active = viewModel.otpCardState.value as? OtpCardState.Active ?: return@setOnClickListener
+            showCopyResult(viewModel.copyOtp(active.record.id))
+        }
+        filterAllButton.setOnClickListener { viewModel.setFilter(HistoryFilter.ALL) }
+        filterOtpButton.setOnClickListener { viewModel.setFilter(HistoryFilter.OTP) }
+        filterWechatButton.setOnClickListener { viewModel.setFilter(HistoryFilter.WECHAT) }
+        filterQqButton.setOnClickListener { viewModel.setFilter(HistoryFilter.QQ) }
+    }
 
+    private fun observeViewModel() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
@@ -104,14 +147,54 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 launch {
-                    viewModel.logs.collect { entries ->
-                        logText.text = entries.joinToString(separator = "\n") { entry ->
-                            "${DateFormat.getTimeInstance().format(Date(entry.timestampMillis))}  ${entry.message}"
-                        }
-                    }
+                    viewModel.historyRecords.collect(historyAdapter::submitList)
+                }
+                launch {
+                    viewModel.selectedFilter.collect(::renderFilter)
+                }
+                launch {
+                    viewModel.otpCardState.collect(::renderOtpCard)
                 }
             }
         }
+    }
+
+    private fun renderOtpCard(state: OtpCardState) {
+        when (state) {
+            OtpCardState.Empty -> {
+                latestOtpSourceText.text = getString(R.string.latest_otp_title)
+                latestOtpCodeText.text = getString(R.string.no_otp_yet)
+                latestOtpCountdownText.text = getString(R.string.auto_copy_hint)
+                latestOtpCopyButton.isEnabled = false
+            }
+            is OtpCardState.Active -> {
+                latestOtpSourceText.text = state.record.source
+                latestOtpCodeText.text = state.record.otp.orEmpty()
+                latestOtpCountdownText.text = getString(R.string.otp_remaining_seconds, state.remainingSeconds)
+                latestOtpCopyButton.isEnabled = true
+            }
+            is OtpCardState.Expired -> {
+                latestOtpSourceText.text = state.record.source
+                latestOtpCodeText.text = state.record.otp.orEmpty()
+                latestOtpCountdownText.text = getString(R.string.otp_copy_expired)
+                latestOtpCopyButton.isEnabled = false
+            }
+        }
+    }
+
+    private fun renderFilter(selected: HistoryFilter) {
+        filterAllButton.isEnabled = selected != HistoryFilter.ALL
+        filterOtpButton.isEnabled = selected != HistoryFilter.OTP
+        filterWechatButton.isEnabled = selected != HistoryFilter.WECHAT
+        filterQqButton.isEnabled = selected != HistoryFilter.QQ
+    }
+
+    private fun showCopyResult(copied: Boolean) {
+        Toast.makeText(
+            this,
+            if (copied) R.string.otp_copied else R.string.otp_copy_failed,
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun ensureBluetoothReady(action: PendingBluetoothAction) {
