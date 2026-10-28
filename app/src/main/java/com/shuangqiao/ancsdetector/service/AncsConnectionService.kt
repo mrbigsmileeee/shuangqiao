@@ -26,7 +26,9 @@ import kotlinx.coroutines.launch
 class AncsConnectionService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repository by lazy { (application as ShuangqiaoApp).connectionRepository }
+    private val otpPresenter by lazy { SmsOtpPresenter(applicationContext) }
     private var notificationJob: Job? = null
+    private var otpJob: Job? = null
     private var receiverRegistered = false
 
     private val bluetoothStateReceiver = object : BroadcastReceiver() {
@@ -39,7 +41,7 @@ class AncsConnectionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ConnectionNotifications.createChannel(this)
+        ConnectionNotifications.createChannels(this)
         registerBluetoothStateReceiver()
     }
 
@@ -68,6 +70,7 @@ class AncsConnectionService : Service() {
         }
 
         observeStateForNotification()
+        observeResolvedNotifications()
         repository.beginConnection()
         return START_NOT_STICKY
     }
@@ -78,7 +81,10 @@ class AncsConnectionService : Service() {
             receiverRegistered = false
         }
         notificationJob?.cancel()
+        otpJob?.cancel()
         serviceScope.cancel()
+        // Drop any pending OTP tokens so a stopped session cannot surface a stale code (rewrite H).
+        OtpTokenStore.clearAll()
         if (repository.intent.value != ConnectionIntent.DisconnectedByUser) {
             repository.abortConnection("连接服务已停止")
         }
@@ -96,6 +102,15 @@ class AncsConnectionService : Service() {
                     ConnectionNotifications.NOTIFICATION_ID,
                     ConnectionNotifications.build(this@AncsConnectionService, state),
                 )
+            }
+        }
+    }
+
+    private fun observeResolvedNotifications() {
+        if (otpJob != null) return
+        otpJob = serviceScope.launch {
+            repository.resolvedNotifications.collect { resolved ->
+                otpPresenter.onResolved(resolved)
             }
         }
     }

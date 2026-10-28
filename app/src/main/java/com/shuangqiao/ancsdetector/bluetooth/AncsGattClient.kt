@@ -11,8 +11,12 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import com.shuangqiao.ancsdetector.ancs.AncsUuids
+import com.shuangqiao.ancsdetector.ancs.NotificationSourceEvent
 import com.shuangqiao.ancsdetector.ancs.NotificationSourceParser
+import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,10 +32,34 @@ class AncsGattClient(context: Context) : AncsTransport {
     val logs: StateFlow<List<AncsLogEntry>> = mutableLogs.asStateFlow()
 
     private var eventListener: (AncsTransportEvent) -> Unit = {}
+    @Volatile
     private var activeGatt: BluetoothGatt? = null
     private var subscriptionPlan: AncsSubscriptionPlan? = null
     private var notificationSource: BluetoothGattCharacteristic? = null
     private var dataSource: BluetoothGattCharacteristic? = null
+    @Volatile
+    private var controlPoint: BluetoothGattCharacteristic? = null
+
+    /**
+     * Pending Control Point write callback; only one write is in flight at a time. Accessed from the
+     * Binder (GATT) thread and the serialized fetcher thread, so it is volatile and all read/clear/
+     * execute operations are funnelled through [dispatchControlPointWriteResult] on [fetcherHandler]
+     * (issue #3).
+     */
+    @Volatile
+    private var pendingWriteCallback: ControlPointWriteCallback? = null
+
+    /**
+     * All fetcher interactions are serialized onto [fetcherHandler]'s thread (main looper) to avoid
+     * racing with the Binder thread that delivers GATT callbacks.
+     */
+    private val fetcherHandler = Handler(Looper.getMainLooper())
+    private val attributeFetcher = AncsAttributeFetcher(
+        sender = ControlPointSender { command, callback -> writeControlPoint(command, callback) },
+        timeoutScheduler = HandlerTimeoutScheduler(fetcherHandler),
+        onResolved = { resolved -> emitResolved(resolved) },
+        onSessionRebuildNeeded = { fetcherHandler.post { rebuildSession() } },
+    )
 
     override fun setEventListener(listener: (AncsTransportEvent) -> Unit) {
         eventListener = listener
@@ -106,9 +134,20 @@ class AncsGattClient(context: Context) : AncsTransport {
 
             notificationSource = service.getCharacteristic(AncsUuids.NOTIFICATION_SOURCE)
             dataSource = service.getCharacteristic(AncsUuids.DATA_SOURCE)
-            val controlPoint = service.getCharacteristic(AncsUuids.CONTROL_POINT)
+            controlPoint = service.getCharacteristic(AncsUuids.CONTROL_POINT)
             if (notificationSource == null || dataSource == null || controlPoint == null) {
                 fail(gatt, "ANCS characteristics are incomplete")
+                return
+            }
+            // The Control Point must be writable *with response* (PROPERTY_WRITE) before we declare
+            // Ready: the request state machine depends on the onCharacteristicWrite() acknowledgement
+            // callback, which is only delivered for write-with-response. Accepting
+            // WRITE_NO_RESPONSE would leave in-flight requests waiting for a callback that never
+            // comes (issue #5).
+            val cpProps = controlPoint!!.properties
+            val writableWithResponse = cpProps and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+            if (!writableWithResponse) {
+                fail(gatt, "ANCS Control Point is not writable with response")
                 return
             }
 
@@ -138,6 +177,7 @@ class AncsGattClient(context: Context) : AncsTransport {
 
             if (next == null) {
                 transition(AncsConnectionState.Ready)
+                fetcherHandler.post { attributeFetcher.setReady(true) }
                 log("ANCS subscriptions ready")
             } else {
                 subscribeCurrent(gatt)
@@ -160,6 +200,36 @@ class AncsGattClient(context: Context) : AncsTransport {
         ) {
             handleCharacteristicChanged(gatt, characteristic.uuid, value)
         }
+
+        @Deprecated("Deprecated in Android 13")
+        @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+        override fun onCharacteristicWrite(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int,
+        ) {
+            handleControlPointWrite(gatt, characteristic, status)
+        }
+    }
+
+    private fun handleControlPointWrite(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+        status: Int,
+    ) {
+        if (!isActive(gatt)) return
+        if (characteristic.uuid != AncsUuids.CONTROL_POINT) return
+        // Hand the entire callback bookkeeping to the serialized fetcher thread (issue #3): the read,
+        // clear, and invocation of the pending callback all happen on fetcherHandler, so no Binder
+        // thread races a writeControlPoint running on that thread.
+        val success = status == BluetoothGatt.GATT_SUCCESS
+        fetcherHandler.post { dispatchControlPointWriteResult(success) }
+    }
+
+    private fun dispatchControlPointWriteResult(success: Boolean) {
+        val callback = pendingWriteCallback
+        pendingWriteCallback = null
+        callback?.onComplete(success)
     }
 
     private fun subscribeCurrent(gatt: BluetoothGatt) {
@@ -208,7 +278,14 @@ class AncsGattClient(context: Context) : AncsTransport {
         characteristicUuid: java.util.UUID,
         value: ByteArray,
     ) {
-        if (!isActive(gatt) || characteristicUuid != AncsUuids.NOTIFICATION_SOURCE) return
+        if (!isActive(gatt)) return
+        when (characteristicUuid) {
+            AncsUuids.NOTIFICATION_SOURCE -> handleNotificationSource(value)
+            AncsUuids.DATA_SOURCE -> fetcherHandler.post { attributeFetcher.onDataSourceFragment(value) }
+        }
+    }
+
+    private fun handleNotificationSource(value: ByteArray) {
         NotificationSourceParser.parse(value)
             .onSuccess { event ->
                 eventListener(AncsTransportEvent.NotificationReceived(event))
@@ -217,6 +294,9 @@ class AncsGattClient(context: Context) : AncsTransport {
                         "category=${event.categoryId} count=${event.categoryCount} " +
                         "uid=${event.notificationUid}",
                 )
+                // Feed every Added/Modified/Removed event to the attribute fetcher. It decides what
+                // to fetch, void, or skip based on the P1 contract.
+                fetcherHandler.post { attributeFetcher.onNotification(event) }
             }
             .onFailure { error -> log("Ignored malformed Notification Source packet: ${error.message}") }
     }
@@ -233,6 +313,7 @@ class AncsGattClient(context: Context) : AncsTransport {
         if (activeGatt === gatt) activeGatt = null
         clearCharacteristics()
         gatt.close()
+        fetcherHandler.post { attributeFetcher.setReady(false) }
     }
 
     private fun closeActiveGatt() {
@@ -242,12 +323,67 @@ class AncsGattClient(context: Context) : AncsTransport {
             gatt.close()
         }
         clearCharacteristics()
+        fetcherHandler.post { attributeFetcher.setReady(false) }
     }
 
     private fun clearCharacteristics() {
         subscriptionPlan = null
         notificationSource = null
         dataSource = null
+        controlPoint = null
+        // Drop any pending Control Point write callback so a stale callback from a closed GATT cannot
+        // block the next session's write (issue #3).
+        pendingWriteCallback = null
+    }
+
+    private fun writeControlPoint(command: ByteArray, callback: ControlPointWriteCallback): Unit {
+        val gatt = activeGatt
+        val cp = controlPoint
+        if (gatt == null || cp == null) {
+            callback.onComplete(false)
+            return
+        }
+        if (pendingWriteCallback != null) {
+            // A previous write has not completed; refuse to overlap.
+            callback.onComplete(false)
+            return
+        }
+        pendingWriteCallback = callback
+        val accepted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            gatt.writeCharacteristic(
+                cp,
+                command,
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+            ) == BluetoothStatusCodes.SUCCESS
+        } else {
+            @Suppress("DEPRECATION")
+            cp.setValue(command)
+            @Suppress("DEPRECATION")
+            gatt.writeCharacteristic(cp)
+        }
+        if (!accepted) {
+            pendingWriteCallback = null
+            callback.onComplete(false)
+        }
+        // Success path: wait for onCharacteristicWrite to deliver the result.
+    }
+
+    /**
+     * Triggered by the fetcher when the session must be rebuilt (e.g. an in-flight timeout, a
+     * persistent Control Point write failure, or an unrecoverable Data Source error). Tearing the
+     * GATT down is not enough on its own: the repository only schedules a reconnect on a terminal
+     * [AncsConnectionState.Failed]/[AncsConnectionState.Disconnected] transition, so without an
+     * explicit Failed the app could hang in a fake Ready state forever (issue #1). Emitting Failed
+     * lets the repository's backoff retry re-establish the link and call setReady(true) again with a
+     * fresh session id.
+     */
+    private fun rebuildSession() {
+        closeActiveGatt()
+        transition(AncsConnectionState.Failed("ANCS session rebuild requested"))
+    }
+
+    private fun emitResolved(resolved: ResolvedAncsNotification) {
+        eventListener(AncsTransportEvent.NotificationAttributesResolved(resolved))
     }
 
     private fun transition(state: AncsConnectionState) {

@@ -18,4 +18,6 @@
     <string name="connection_service_start_failed">无法启动连接服务</string>
     <string name="connection_channel_name">连接状态</string>
     <string name="connection_channel_description">保持与已配对 iPhone 的本地蓝牙连接</string>
+    <string name="otp_channel_name">验证码通知</string>
+    <string name="otp_channel_description">收到短信验证码时弹出一次性复制通知</string>
 </resources>

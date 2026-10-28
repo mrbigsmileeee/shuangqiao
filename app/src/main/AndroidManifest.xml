@@ -33,5 +33,13 @@
             android:name=".service.AncsConnectionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <receiver
+            android:name=".service.SmsOtpCopyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.shuangqiao.ancsdetector.action.COPY_OTP" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

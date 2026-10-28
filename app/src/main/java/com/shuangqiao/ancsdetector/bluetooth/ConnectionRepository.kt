@@ -1,6 +1,7 @@
 package com.shuangqiao.ancsdetector.bluetooth
 
 import com.shuangqiao.ancsdetector.ancs.NotificationSourceEvent
+import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,12 +21,17 @@ class ConnectionRepository(
     private val mutableNotificationEvents = MutableSharedFlow<NotificationSourceEvent>(
         extraBufferCapacity = NOTIFICATION_EVENT_BUFFER,
     )
+    private val mutableResolvedNotifications = MutableSharedFlow<ResolvedAncsNotification>(
+        extraBufferCapacity = RESOLVED_EVENT_BUFFER,
+    )
 
     val state: StateFlow<AncsConnectionState> = mutableState.asStateFlow()
     val intent: StateFlow<ConnectionIntent> = mutableIntent.asStateFlow()
     val logs: StateFlow<List<AncsLogEntry>> = mutableLogs.asStateFlow()
     val notificationEvents: SharedFlow<NotificationSourceEvent> =
         mutableNotificationEvents.asSharedFlow()
+    val resolvedNotifications: SharedFlow<ResolvedAncsNotification> =
+        mutableResolvedNotifications.asSharedFlow()
 
     private var bluetoothAvailable = true
     private var retryHandle: RetryHandle? = null
@@ -107,6 +113,8 @@ class ConnectionRepository(
         when (event) {
             is AncsTransportEvent.Log -> appendLog(event.entry.copy(message = sanitize(event.entry.message)))
             is AncsTransportEvent.NotificationReceived -> mutableNotificationEvents.tryEmit(event.event)
+            is AncsTransportEvent.NotificationAttributesResolved ->
+                mutableResolvedNotifications.tryEmit(event.data)
             is AncsTransportEvent.StateChanged -> onTransportStateChanged(event.state)
         }
     }
@@ -210,6 +218,7 @@ class ConnectionRepository(
     private companion object {
         const val MAX_LOG_ENTRIES = 200
         const val NOTIFICATION_EVENT_BUFFER = 64
+        const val RESOLVED_EVENT_BUFFER = 16
         const val BLUETOOTH_ON_RECOVERY_DELAY_MILLIS = 1_000L
         val BLUETOOTH_ADDRESS = Regex("(?i)\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b")
     }

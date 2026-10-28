@@ -4,6 +4,8 @@ import com.shuangqiao.ancsdetector.ancs.AncsUuids
 import java.util.UUID
 
 class AncsSubscriptionPlan {
+    // Per the P1 contract the Notification Source CCCD is enabled before the Data Source CCCD, and
+    // the Control Point CCCD is never subscribed (it is write-with-response, not notified).
     private val orderedCharacteristics = listOf(
         AncsUuids.NOTIFICATION_SOURCE,
         AncsUuids.DATA_SOURCE,
