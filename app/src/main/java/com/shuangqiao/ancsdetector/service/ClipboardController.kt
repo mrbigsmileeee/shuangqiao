@@ -10,6 +10,7 @@ sealed interface ClipboardCopyState {
 
     data class Active(
         val generation: Long,
+        val copiedValue: String,
         val copiedAtMillis: Long,
         val expiresAtMillis: Long,
     ) : ClipboardCopyState
@@ -40,6 +41,7 @@ class ClipboardController(
         val copiedAt = clock.nowMillis()
         mutableState.value = ClipboardCopyState.Active(
             generation = currentGeneration,
+            copiedValue = value,
             copiedAtMillis = copiedAt,
             expiresAtMillis = copiedAt + RETENTION_MILLIS,
         )

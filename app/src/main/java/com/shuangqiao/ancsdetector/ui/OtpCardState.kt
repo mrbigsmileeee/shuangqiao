@@ -24,6 +24,7 @@ fun cardState(
     if (record == null) return OtpCardState.Empty
     val activeCopy = clipboardState as? ClipboardCopyState.Active
         ?: return OtpCardState.Expired(record)
+    if (activeCopy.copiedValue != record.otp) return OtpCardState.Expired(record)
     val remainingMillis = activeCopy.expiresAtMillis - nowMillis
     if (remainingMillis <= 0L) return OtpCardState.Expired(record)
     val remainingSeconds = ((remainingMillis + 999L) / 1_000L).toInt()

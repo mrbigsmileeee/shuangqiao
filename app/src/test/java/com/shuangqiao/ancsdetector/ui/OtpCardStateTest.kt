@@ -38,6 +38,17 @@ class OtpCardStateTest {
     }
 
     @Test
+    fun `active clipboard for a different otp does not activate latest card`() {
+        val state = cardState(
+            record = record(),
+            clipboardState = activeCopy(copiedValue = "135790"),
+            nowMillis = BASE_TIME,
+        )
+
+        assertEquals(OtpCardState.Expired(record()), state)
+    }
+
+    @Test
     fun `restored record without active clipboard copy is expired`() {
         val state = cardState(
             record = record(),
@@ -48,8 +59,9 @@ class OtpCardStateTest {
         assertEquals(OtpCardState.Expired(record()), state)
     }
 
-    private fun activeCopy() = ClipboardCopyState.Active(
+    private fun activeCopy(copiedValue: String = "246813") = ClipboardCopyState.Active(
         generation = 1L,
+        copiedValue = copiedValue,
         copiedAtMillis = BASE_TIME,
         expiresAtMillis = BASE_TIME + 120_000L,
     )

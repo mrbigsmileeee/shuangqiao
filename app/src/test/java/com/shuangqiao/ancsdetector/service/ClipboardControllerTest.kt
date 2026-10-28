@@ -19,7 +19,7 @@ class ClipboardControllerTest {
         assertEquals(listOf(Write("246813", true)), writer.writes)
         assertEquals(ClipboardController.RETENTION_MILLIS, scheduler.tasks.single().delayMillis)
         assertEquals(
-            ClipboardCopyState.Active(generation = 1L, copiedAtMillis = 1_000L, expiresAtMillis = 121_000L),
+            ClipboardCopyState.Active(generation = 1L, copiedValue = "246813", copiedAtMillis = 1_000L, expiresAtMillis = 121_000L),
             controller.state.value,
         )
     }
@@ -40,7 +40,7 @@ class ClipboardControllerTest {
         firstCleanup.action()
         assertEquals(0, writer.clearCount)
         assertEquals(
-            ClipboardCopyState.Active(2L, 30_000L, 150_000L),
+            ClipboardCopyState.Active(2L, "246813", 30_000L, 150_000L),
             controller.state.value,
         )
 
