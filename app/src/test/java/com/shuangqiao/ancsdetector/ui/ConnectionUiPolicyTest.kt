@@ -81,16 +81,46 @@ class ConnectionUiPolicyTest {
         )
     }
     @Test
-    fun `paused reconnect offers retry first and repair second`() {
+    fun `paused reconnect on a configured device offers retry only, never repair`() {
         assertEquals(
             ConnectionControls(
                 primaryAction = ConnectionAction.RetryConnection,
-                secondaryAction = ConnectionAction.RePair,
+                secondaryAction = null,
                 disconnectVisible = false,
             ),
             ConnectionUiPolicy.controls(
                 setupState = DeviceSetupState.Configured(device),
                 connectionState = AncsConnectionState.ReconnectPaused,
+            ),
+        )
+    }
+
+    @Test
+    fun `transient failure on a configured device offers retry only, never repair`() {
+        assertEquals(
+            ConnectionControls(
+                primaryAction = ConnectionAction.RetryConnection,
+                secondaryAction = null,
+                disconnectVisible = false,
+            ),
+            ConnectionUiPolicy.controls(
+                setupState = DeviceSetupState.Configured(device),
+                connectionState = AncsConnectionState.Failed("boom"),
+            ),
+        )
+    }
+
+    @Test
+    fun `user-initiated disconnect on a configured device offers retry only, never repair`() {
+        assertEquals(
+            ConnectionControls(
+                primaryAction = ConnectionAction.RetryConnection,
+                secondaryAction = null,
+                disconnectVisible = false,
+            ),
+            ConnectionUiPolicy.controls(
+                setupState = DeviceSetupState.Configured(device),
+                connectionState = AncsConnectionState.Disconnected("by user"),
             ),
         )
     }

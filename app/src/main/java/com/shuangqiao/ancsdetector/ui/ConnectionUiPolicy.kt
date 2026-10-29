@@ -36,12 +36,16 @@ object ConnectionUiPolicy {
     }
 
     private fun controlsForConfiguredDevice(state: AncsConnectionState): ConnectionControls = when (state) {
+        // A configured (remembered) device is still paired in the system list, so a transient
+        // disconnect / failure / reconnect-pause must ONLY offer "retry". Showing "re-pair" here
+        // would let the user accidentally wipe the remembered device (see MainActivity re-pair path).
+        // "Re-pair" is reserved for DeviceSetupState.NeedsRepair (system pairing lost).
         AncsConnectionState.ReconnectPaused,
         is AncsConnectionState.Failed,
         is AncsConnectionState.Disconnected,
         -> ConnectionControls(
             primaryAction = ConnectionAction.RetryConnection,
-            secondaryAction = ConnectionAction.RePair,
+            secondaryAction = null,
             disconnectVisible = false,
         )
 

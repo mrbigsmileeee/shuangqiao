@@ -72,6 +72,55 @@ class StartupCoordinatorTest {
         )
     }
 
+    // --- 契约锁：普通"失败/断开"不得被误判成需要重新配对；只有系统配对真丢了才 repair ---
+    @Test
+    fun `bonded device present with failed connection state restores connection`() {
+        assertEquals(
+            StartupAction.RestoreAndConnect(saved),
+            resolve(connectionState = AncsConnectionState.Failed("连接失败")),
+        )
+    }
+
+    @Test
+    fun `bonded device present with disconnected state restores connection`() {
+        assertEquals(
+            StartupAction.RestoreAndConnect(saved),
+            resolve(connectionState = AncsConnectionState.Disconnected("对端断开")),
+        )
+    }
+
+    @Test
+    fun `bonded device absent with failed connection state shows repair`() {
+        assertEquals(
+            StartupAction.ShowNeedsRepair(saved),
+            resolve(
+                bondedDevices = listOf(
+                    BondedDeviceSnapshot(
+                        address = "11:22:33:44:55:66",
+                        label = "其他设备",
+                    ),
+                ),
+                connectionState = AncsConnectionState.Failed("连接失败"),
+            ),
+        )
+    }
+
+    @Test
+    fun `bonded device absent with disconnected state shows repair`() {
+        assertEquals(
+            StartupAction.ShowNeedsRepair(saved),
+            resolve(
+                bondedDevices = listOf(
+                    BondedDeviceSnapshot(
+                        address = "11:22:33:44:55:66",
+                        label = "其他设备",
+                    ),
+                ),
+                connectionState = AncsConnectionState.Disconnected("对端断开"),
+            ),
+        )
+    }
+
     @Test
     fun `active connection intent and active connection states are no-op`() {
         val activeInputs = listOf(

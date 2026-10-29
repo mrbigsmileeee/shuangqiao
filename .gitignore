@@ -3,6 +3,13 @@
 .idea/
 local.properties
 work/
+
+# Release signing keys — keystore itself lives OUTSIDE this repo on an I-drive offline
+# backup; these patterns are belt-and-suspenders against accidental in-repo copies.
+*.keystore
+*.jks
+*.p12
+*.pkcs12
 outputs/
 .superpowers/sdd/
 *.iml

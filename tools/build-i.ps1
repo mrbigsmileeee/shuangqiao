@@ -1,14 +1,14 @@
 param(
-    [ValidateSet("test", "build", "verify")]
+    [ValidateSet("test", "build", "verify", "release")]
     [string]$Task = "verify"
 )
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $envRoot = Join-Path $projectRoot "work\env"
-$androidHome = "I:\Android\sdk"
-$javaHome = "I:\Android\jdk\jdk-21.0.2"
-$gradleHome = "I:\Android\gradle\gradle-9.8.0"
+$androidHome = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "I:\Android\sdk" }
+$javaHome = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { "I:\Android\jdk\jdk-21.0.2" }
+$gradleHome = if ($env:GRADLE_HOME) { $env:GRADLE_HOME } else { "I:\Android\gradle\gradle-9.8.0" }
 $gradle = Join-Path $gradleHome "bin\gradle.bat"
 
 $directories = @(
@@ -46,6 +46,7 @@ $gradleTasks = @(
         "test" { ':app:testDebugUnitTest' }
         "build" { ':app:assembleDebug' }
         "verify" { ':app:testDebugUnitTest'; ':app:lintDebug'; ':app:assembleDebug' }
+        "release" { ':app:assembleRelease' }
     }
 )
 $gradleArgs = @('-p', $projectRoot) + $gradleTasks + @('--warning-mode', 'none')
