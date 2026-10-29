@@ -5,6 +5,9 @@ import com.shuangqiao.ancsdetector.bluetooth.AncsGattClient
 import com.shuangqiao.ancsdetector.bluetooth.ConnectionRepository
 import com.shuangqiao.ancsdetector.bluetooth.CoroutineRetryScheduler
 import com.shuangqiao.ancsdetector.bluetooth.ReconnectBackoff
+import com.shuangqiao.ancsdetector.device.AndroidStringPreferences
+import com.shuangqiao.ancsdetector.device.LastDeviceStore
+import com.shuangqiao.ancsdetector.device.PreferencesLastDeviceStore
 import com.shuangqiao.ancsdetector.history.HistoryRepository
 import com.shuangqiao.ancsdetector.history.SystemClockImpl
 import com.shuangqiao.ancsdetector.service.AndroidClipboardWriter
@@ -31,6 +34,14 @@ class ShuangqiaoApp : Application() {
         )
     }
 
+    val lastDeviceStore: LastDeviceStore by lazy {
+        PreferencesLastDeviceStore(
+            AndroidStringPreferences(
+                getSharedPreferences(LAST_DEVICE_PREFERENCES, MODE_PRIVATE),
+            ),
+        )
+    }
+
     val historyRepository: HistoryRepository by lazy {
         HistoryRepository.fromContext(
             context = this,
@@ -45,5 +56,9 @@ class ShuangqiaoApp : Application() {
             backoff = ReconnectBackoff(),
             retryScheduler = CoroutineRetryScheduler(connectionScope),
         )
+    }
+
+    private companion object {
+        const val LAST_DEVICE_PREFERENCES = "shuangqiao_last_device"
     }
 }
