@@ -35,6 +35,8 @@ class ConnectionRepository(
 
     private var bluetoothAvailable = true
     private var retryHandle: RetryHandle? = null
+    private var connectionAttemptStarted = false
+    private var consecutiveFailures = 0
 
     init {
         transport.setEventListener(::onTransportEvent)
@@ -43,17 +45,21 @@ class ConnectionRepository(
     fun prepareConnection(deviceAddress: String) {
         require(deviceAddress.isNotBlank()) { "Device address is required" }
         cancelRetry()
+        resetFailureCycle()
+        connectionAttemptStarted = false
         mutableIntent.value = ConnectionIntent.Connecting(deviceAddress)
         mutableState.value = AncsConnectionState.Connecting
         log("Connection prepared")
     }
 
     fun beginConnection() {
+        if (!canBeginConnection()) return
         connectNow()
     }
 
     fun abortConnection(message: String) {
         cancelRetry()
+        connectionAttemptStarted = false
         transport.close()
         mutableIntent.value = ConnectionIntent.Idle
         mutableState.value = AncsConnectionState.Failed(message)
@@ -62,6 +68,7 @@ class ConnectionRepository(
 
     fun onPermissionRequired() {
         cancelRetry()
+        connectionAttemptStarted = false
         transport.close()
         mutableIntent.value = ConnectionIntent.Idle
         mutableState.value = AncsConnectionState.PermissionRequired
@@ -71,12 +78,24 @@ class ConnectionRepository(
     fun retryNow() {
         if (!hasConnectionIntent() || !bluetoothAvailable) return
         cancelRetry()
+        connectionAttemptStarted = false
+        connectNow()
+    }
+
+    fun retryAfterPause() {
+        if (mutableState.value != AncsConnectionState.ReconnectPaused) return
+        if (!hasConnectionIntent() || !bluetoothAvailable) return
+
+        cancelRetry()
+        resetFailureCycle()
+        connectionAttemptStarted = false
         connectNow()
     }
 
     fun disconnectByUser() {
         mutableIntent.value = ConnectionIntent.DisconnectedByUser
         cancelRetry()
+        connectionAttemptStarted = false
         transport.close()
         mutableState.value = AncsConnectionState.Disconnected("requested by user")
         log("Disconnected reason=${DisconnectReason.UserRequested}")
@@ -90,6 +109,7 @@ class ConnectionRepository(
                 if (mutableIntent.value == ConnectionIntent.DisconnectedByUser) return
                 bluetoothAvailable = false
                 cancelRetry()
+                connectionAttemptStarted = false
                 transport.close()
                 mutableState.value = AncsConnectionState.BluetoothOff
                 log("Bluetooth state=${DisconnectReason.BluetoothOff}")
@@ -98,8 +118,10 @@ class ConnectionRepository(
             BluetoothPowerState.On -> {
                 val wasUnavailable = !bluetoothAvailable
                 bluetoothAvailable = true
-                if (wasUnavailable && hasConnectionIntent()) {
-                    scheduleFixedRecovery()
+                if (wasUnavailable) {
+                    resetFailureCycle()
+                    connectionAttemptStarted = false
+                    if (hasConnectionIntent()) scheduleFixedRecovery()
                 }
             }
 
@@ -123,7 +145,8 @@ class ConnectionRepository(
         when (newState) {
             AncsConnectionState.Ready -> {
                 cancelRetry()
-                backoff.reset()
+                resetFailureCycle()
+                connectionAttemptStarted = true
                 currentAddress()?.let { address ->
                     mutableIntent.value = ConnectionIntent.Active(address)
                 }
@@ -135,6 +158,7 @@ class ConnectionRepository(
             is AncsConnectionState.Disconnected -> scheduleBackoffRetry(DisconnectReason.RemoteClosed)
             AncsConnectionState.BluetoothOff,
             AncsConnectionState.PermissionRequired,
+            AncsConnectionState.ReconnectPaused,
             is AncsConnectionState.WaitingToRetry,
             AncsConnectionState.Idle,
             -> Unit
@@ -146,11 +170,33 @@ class ConnectionRepository(
         }
     }
 
+    private fun canBeginConnection(): Boolean {
+        if (!bluetoothAvailable || retryHandle != null || connectionAttemptStarted) return false
+        if (mutableIntent.value == ConnectionIntent.DisconnectedByUser) return false
+        return when (mutableState.value) {
+            AncsConnectionState.DiscoveringServices,
+            AncsConnectionState.Subscribing,
+            AncsConnectionState.Ready,
+            AncsConnectionState.ReconnectPaused,
+            is AncsConnectionState.WaitingToRetry,
+            -> false
+
+            AncsConnectionState.Idle,
+            AncsConnectionState.Connecting,
+            AncsConnectionState.BluetoothOff,
+            AncsConnectionState.PermissionRequired,
+            is AncsConnectionState.Failed,
+            is AncsConnectionState.Disconnected,
+            -> true
+        }
+    }
+
     private fun connectNow() {
         val address = currentAddress() ?: return
         if (!bluetoothAvailable || mutableIntent.value == ConnectionIntent.DisconnectedByUser) return
 
         retryHandle = null
+        connectionAttemptStarted = true
         mutableIntent.value = ConnectionIntent.Connecting(address)
         mutableState.value = AncsConnectionState.Connecting
         transport.close()
@@ -162,6 +208,16 @@ class ConnectionRepository(
 
     private fun scheduleBackoffRetry(reason: DisconnectReason) {
         if (!bluetoothAvailable || !hasConnectionIntent() || retryHandle != null) return
+        if (mutableState.value == AncsConnectionState.ReconnectPaused) return
+
+        connectionAttemptStarted = false
+        consecutiveFailures += 1
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+            mutableState.value = AncsConnectionState.ReconnectPaused
+            log("Reconnect paused reason=$reason failures=$consecutiveFailures")
+            return
+        }
+
         val delayMillis = backoff.nextDelayMillis()
         scheduleRetry(delayMillis, backoff.attempt)
         log("Schedule retry reason=$reason attempt=${backoff.attempt} delayMs=$delayMillis")
@@ -185,6 +241,11 @@ class ConnectionRepository(
     private fun cancelRetry() {
         retryHandle?.cancel()
         retryHandle = null
+    }
+
+    private fun resetFailureCycle() {
+        consecutiveFailures = 0
+        backoff.reset()
     }
 
     private fun hasConnectionIntent(): Boolean = when (mutableIntent.value) {
@@ -220,6 +281,7 @@ class ConnectionRepository(
         const val NOTIFICATION_EVENT_BUFFER = 64
         const val RESOLVED_EVENT_BUFFER = 16
         const val BLUETOOTH_ON_RECOVERY_DELAY_MILLIS = 1_000L
+        const val MAX_CONSECUTIVE_FAILURES = 24
         val BLUETOOTH_ADDRESS = Regex("(?i)\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b")
     }
 }

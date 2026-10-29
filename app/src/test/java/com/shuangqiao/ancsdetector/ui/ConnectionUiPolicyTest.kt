@@ -32,6 +32,17 @@ class ConnectionUiPolicyTest {
     }
 
     @Test
+    fun `paused reconnect exposes a simple retry action`() {
+        assertEquals(
+            ConnectionControls(connectEnabled = true, disconnectEnabled = false),
+            ConnectionUiPolicy.controls(
+                AncsConnectionState.ReconnectPaused,
+                hasSelectedDevice = true,
+            ),
+        )
+    }
+
+    @Test
     fun `active connection states disable connect and allow explicit disconnect`() {
         val activeStates = listOf(
             AncsConnectionState.Connecting,

@@ -6,23 +6,23 @@ sealed interface AncsConnectionState {
         get() = false
 
     data object Idle : AncsConnectionState {
-        override val label: String = "Idle"
+        override val label: String = "未连接"
     }
 
     data object Connecting : AncsConnectionState {
-        override val label: String = "Connecting"
+        override val label: String = "连接中…"
     }
 
     data object DiscoveringServices : AncsConnectionState {
-        override val label: String = "Discovering services"
+        override val label: String = "连接中…"
     }
 
     data object Subscribing : AncsConnectionState {
-        override val label: String = "Subscribing"
+        override val label: String = "连接中…"
     }
 
     data object Ready : AncsConnectionState {
-        override val label: String = "Ready"
+        override val label: String = "已连接"
     }
 
     data object BluetoothOff : AncsConnectionState {
@@ -37,16 +37,21 @@ sealed interface AncsConnectionState {
         val attempt: Int,
         val delayMillis: Long,
     ) : AncsConnectionState {
-        override val label: String = "重连等待中（第 $attempt 次，${delayMillis / 1_000}s 后）"
+        override val label: String = "正在尝试恢复连接"
+    }
+
+    data object ReconnectPaused : AncsConnectionState {
+        override val label: String = "连接遇到困难"
+        override val isTerminal: Boolean = true
     }
 
     data class Failed(val message: String) : AncsConnectionState {
-        override val label: String = "Failed: $message"
+        override val label: String = "连接遇到困难"
         override val isTerminal: Boolean = true
     }
 
     data class Disconnected(val reason: String) : AncsConnectionState {
-        override val label: String = "Disconnected: $reason"
+        override val label: String = "已断开"
         override val isTerminal: Boolean = true
     }
 }

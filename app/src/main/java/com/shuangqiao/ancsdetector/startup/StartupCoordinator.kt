@@ -66,6 +66,7 @@ class StartupCoordinator {
         AncsConnectionState.Subscribing,
         AncsConnectionState.Ready,
         is AncsConnectionState.WaitingToRetry,
+        AncsConnectionState.ReconnectPaused,
         -> true
 
         AncsConnectionState.Idle,

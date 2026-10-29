@@ -159,6 +159,136 @@ class ConnectionRepositoryTest {
         assertEquals(expected, received.await())
     }
 
+    @Test
+    fun `repeated begin connection is idempotent while connection is active or recovering`() {
+        val activeStates = listOf(
+            AncsConnectionState.Connecting,
+            AncsConnectionState.DiscoveringServices,
+            AncsConnectionState.Subscribing,
+            AncsConnectionState.Ready,
+        )
+
+        activeStates.forEach { state ->
+            val fixture = fixture()
+            fixture.repository.prepareConnection(address)
+            fixture.repository.beginConnection()
+            fixture.transport.emit(AncsTransportEvent.StateChanged(state))
+            val callsBeforeRepeat = fixture.transport.calls.toList()
+
+            fixture.repository.beginConnection()
+
+            assertEquals("state=$state", callsBeforeRepeat, fixture.transport.calls)
+        }
+
+        val waiting = connectedFixture()
+        waiting.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("retry")))
+        val callsBeforeRepeat = waiting.transport.calls.toList()
+        val timersBeforeRepeat = waiting.scheduler.activeCount
+
+        waiting.repository.beginConnection()
+
+        assertEquals(callsBeforeRepeat, waiting.transport.calls)
+        assertEquals(timersBeforeRepeat, waiting.scheduler.activeCount)
+    }
+
+    @Test
+    fun `failure twenty three schedules retry and failure twenty four pauses reconnecting`() {
+        val fixture = connectedFixture()
+
+        repeat(23) { index ->
+            fixture.transport.emit(
+                AncsTransportEvent.StateChanged(AncsConnectionState.Failed("failure ${index + 1}")),
+            )
+            if (index < 22) fixture.scheduler.runActive()
+        }
+
+        assertEquals(AncsConnectionState.WaitingToRetry(23, 60_000L), fixture.repository.state.value)
+        assertEquals(23, fixture.backoff.attempt)
+        assertEquals(1, fixture.scheduler.activeCount)
+
+        fixture.scheduler.runActive()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("failure 24")))
+
+        assertEquals(AncsConnectionState.ReconnectPaused, fixture.repository.state.value)
+        assertEquals(23, fixture.backoff.attempt)
+        assertEquals(0, fixture.scheduler.activeCount)
+    }
+
+    @Test
+    fun `ready resets failure count so the next failure starts from attempt one`() {
+        val fixture = fixtureAtTwentyThirdScheduledFailure()
+        fixture.scheduler.runActive()
+
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new cycle")))
+
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000L), fixture.repository.state.value)
+        assertEquals(1, fixture.backoff.attempt)
+        assertEquals(1, fixture.scheduler.activeCount)
+    }
+
+    @Test
+    fun `retry after pause resets counters and immediately starts a new cycle`() {
+        val fixture = pausedFixture()
+        val callsBeforeRetry = fixture.transport.calls.size
+
+        fixture.repository.retryAfterPause()
+
+        assertEquals(AncsConnectionState.Connecting, fixture.repository.state.value)
+        assertEquals(0, fixture.backoff.attempt)
+        assertEquals(0, fixture.scheduler.activeCount)
+        assertEquals(callsBeforeRetry + 2, fixture.transport.calls.size)
+
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new cycle")))
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000L), fixture.repository.state.value)
+    }
+
+    @Test
+    fun `bluetooth off then on resets counters before fixed recovery`() {
+        val fixture = pausedFixture()
+
+        fixture.repository.onBluetoothPowerStateChanged(BluetoothPowerState.Off)
+        fixture.repository.onBluetoothPowerStateChanged(BluetoothPowerState.On)
+
+        assertEquals(0, fixture.backoff.attempt)
+        assertEquals(1, fixture.scheduler.activeCount)
+        assertEquals(1_000L, fixture.scheduler.activeDelayMillis)
+
+        fixture.scheduler.runActive()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new cycle")))
+
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000L), fixture.repository.state.value)
+        assertEquals(1, fixture.backoff.attempt)
+    }
+
+    @Test
+    fun `user disconnect and later transport failures never consume reconnect attempts`() {
+        val fixture = connectedFixture()
+
+        fixture.repository.disconnectByUser()
+        repeat(30) {
+            fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("ignored")))
+        }
+
+        assertEquals(0, fixture.backoff.attempt)
+        assertEquals(0, fixture.scheduler.activeCount)
+        assertEquals(ConnectionIntent.DisconnectedByUser, fixture.repository.intent.value)
+    }
+
+    private fun fixtureAtTwentyThirdScheduledFailure(): Fixture = connectedFixture().also { fixture ->
+        repeat(23) { index ->
+            fixture.transport.emit(
+                AncsTransportEvent.StateChanged(AncsConnectionState.Failed("failure ${index + 1}")),
+            )
+            if (index < 22) fixture.scheduler.runActive()
+        }
+    }
+
+    private fun pausedFixture(): Fixture = fixtureAtTwentyThirdScheduledFailure().also { fixture ->
+        fixture.scheduler.runActive()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("failure 24")))
+        assertEquals(AncsConnectionState.ReconnectPaused, fixture.repository.state.value)
+    }
     private fun connectedFixture(): Fixture = fixture().also { fixture ->
         fixture.repository.prepareConnection(address)
         fixture.repository.beginConnection()

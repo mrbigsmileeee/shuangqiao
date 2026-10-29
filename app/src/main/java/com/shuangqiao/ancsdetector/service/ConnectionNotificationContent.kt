@@ -14,6 +14,7 @@ object ConnectionNotificationContent {
         AncsConnectionState.BluetoothOff -> "蓝牙已关闭"
         AncsConnectionState.PermissionRequired -> "需要附近设备权限"
         is AncsConnectionState.WaitingToRetry -> "等待重连"
+        AncsConnectionState.ReconnectPaused -> "连接遇到困难"
         is AncsConnectionState.Failed -> "连接失败"
         is AncsConnectionState.Disconnected -> "已断开"
     }

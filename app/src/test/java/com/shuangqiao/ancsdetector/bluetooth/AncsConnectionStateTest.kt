@@ -8,18 +8,21 @@ import org.junit.Test
 
 class AncsConnectionStateTest {
     @Test
-    fun `failure and disconnected states are terminal and readable`() {
+    fun `terminal states use simple user-facing Chinese labels`() {
         val failed = AncsConnectionState.Failed("ANCS service not found")
         val disconnected = AncsConnectionState.Disconnected("remote device closed")
+        val paused = AncsConnectionState.ReconnectPaused
 
         assertTrue(failed.isTerminal)
-        assertEquals("Failed: ANCS service not found", failed.label)
+        assertEquals("连接遇到困难", failed.label)
         assertTrue(disconnected.isTerminal)
-        assertEquals("Disconnected: remote device closed", disconnected.label)
+        assertEquals("已断开", disconnected.label)
+        assertTrue(paused.isTerminal)
+        assertEquals("连接遇到困难", paused.label)
     }
 
     @Test
-    fun `active and recoverable states are not terminal`() {
+    fun `active and recoverable states use simple user-facing Chinese labels`() {
         val states = listOf(
             AncsConnectionState.Idle,
             AncsConnectionState.Connecting,
@@ -34,14 +37,14 @@ class AncsConnectionStateTest {
         assertTrue(states.all { !it.isTerminal })
         assertEquals(
             listOf(
-                "Idle",
-                "Connecting",
-                "Discovering services",
-                "Subscribing",
-                "Ready",
+                "未连接",
+                "连接中…",
+                "连接中…",
+                "连接中…",
+                "已连接",
                 "蓝牙已关闭",
                 "需要附近设备权限",
-                "重连等待中（第 3 次，4s 后）",
+                "正在尝试恢复连接",
             ),
             states.map { it.label },
         )

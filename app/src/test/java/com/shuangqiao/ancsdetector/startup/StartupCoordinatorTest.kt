@@ -82,6 +82,7 @@ class StartupCoordinatorTest {
             ConnectionIntent.Idle to AncsConnectionState.Subscribing,
             ConnectionIntent.Idle to AncsConnectionState.Ready,
             ConnectionIntent.Idle to AncsConnectionState.WaitingToRetry(1, 1_000L),
+            ConnectionIntent.Idle to AncsConnectionState.ReconnectPaused,
         )
 
         activeInputs.forEach { (intent, state) ->

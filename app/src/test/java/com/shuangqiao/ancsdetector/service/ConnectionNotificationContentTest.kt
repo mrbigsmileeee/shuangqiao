@@ -17,6 +17,7 @@ class ConnectionNotificationContentTest {
             AncsConnectionState.BluetoothOff to "蓝牙已关闭",
             AncsConnectionState.PermissionRequired to "需要附近设备权限",
             AncsConnectionState.WaitingToRetry(2, 2_000) to "等待重连",
+            AncsConnectionState.ReconnectPaused to "连接遇到困难",
             AncsConnectionState.Failed("secret detail") to "连接失败",
             AncsConnectionState.Disconnected("secret detail") to "已断开",
         )
@@ -39,6 +40,7 @@ class ConnectionNotificationContentTest {
 
         val content = listOf(
             AncsConnectionState.Ready,
+            AncsConnectionState.ReconnectPaused,
             AncsConnectionState.Failed("secret detail"),
             AncsConnectionState.Disconnected("AA:BB:CC:DD:EE:FF"),
         ).flatMap { state ->

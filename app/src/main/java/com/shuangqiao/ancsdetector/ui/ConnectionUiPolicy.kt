@@ -14,6 +14,7 @@ object ConnectionUiPolicy {
     ): ConnectionControls = when (state) {
         AncsConnectionState.Idle,
         AncsConnectionState.PermissionRequired,
+        AncsConnectionState.ReconnectPaused,
         is AncsConnectionState.Failed,
         is AncsConnectionState.Disconnected,
         -> ConnectionControls(
