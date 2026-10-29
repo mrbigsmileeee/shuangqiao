@@ -1,0 +1,214 @@
+================================================================
+双桥 (ShuangQiao) — 构建信息 / BUILD_INFO
+================================================================
+更新时间        : 2026-10-28T05:50:00+08:00
+生成方式        : WorkBuddy 经 codex-bridge 通道整理（P0.5 任务 2026-10-27-230122；P1 任务 2026-10-27-225955）
+项目根目录      : I:\Downloads\codex\2026-10-24\new-chat-4\outputs\双桥
+源码分支        : codex/ancs-detector
+当前 HEAD       : e51ff37  (docs(p0.5): strip real device name and restore item #1)
+P0.5 源码提交   : c41faa2 / 77b4774 / 8e052d7（P0.5 三连提交）
+P1 源码状态     : 工作树未提交（ancs/7 新增、bluetooth/4 新增+3 修改、service/3 新增+1 修改、
+                  AndroidManifest/1 修改、test/5 新增，共 19 新增 + 5 修改；待 Codex 代码审查后提交）
+
+----------------------------------------------------------------
+本次交付产物（任务 2026-10-27-230122）
+----------------------------------------------------------------
+【主交付 · 以此为准】
+APK 路径        : outputs\双桥-p0-5-debug.apk
+APK 大小        : 2959803 字节 (约 2.82 MiB / 2.96 MB)
+APK SHA-256     : 8cd4fbbbf40e6ee7367ffaddc2d06caf80ff54aa05cd7249f76429ac5de060d8
+构建方式        : gradle 9.8.0 :app:assembleDebug，离线使用 work\env\.gradle 缓存
+                  （默认 ~/.gradle 缺 androidx.collection:collection-jvm:1.5.0 且无外网，
+                   改用 Codex 先前在 work\env 落盘的依赖缓存）
+构建时间        : 2026-10-27 23:24 重新核验（BUILD SUCCESSFUL，29s；
+                  源码自 19:25 起无改动，故增量 up-to-date，产物即彼时 P0.5 构建）
+产物元数据      : applicationId=com.shuangqiao.ancsdetector
+                  variant=debug  versionCode=1  versionName=0.1.0
+                  minSdk=26 (Android 8.0)  compileSdk=36  targetSdk=36
+构建来源        : app\build\outputs\apk\debug\app-debug.apk（与交付副本逐字节一致，cp -p 复制）
+
+【配套交付】
+验收报告        : docs\testing\p0-5-connection-reliability-result-2026-10-27.md
+报告 SHA-256    : 1a5dc0fd6e99c6374b735b4a3679c4c2404802820427fe10c137371fb41ad46d
+报告修正内容    : 1) 真实 iPhone 设备名已彻底删除（交付文档中敏感名称 0 命中，不以任何语境复述）；
+                  2) 删除"iPhone 必须锁屏才能重连"的错误确定结论；
+                  3) 拆分"退避算法 PASS"与"最终远端恢复未通过"；
+                  4) 新增 P0.6/P3 远端恢复缺口独立记录（不阻塞 P1、不宣称自动重配对、
+                     不把"必须锁屏"写成产品使用条件）。
+
+----------------------------------------------------------------
+此前存在的旧产物（保留不删）
+----------------------------------------------------------------
+APK 路径        : outputs\双桥-ancs-detector-debug.apk
+APK 大小        : 3600581 字节
+APK SHA-256     : 63720b6acfac9a040df203281dba524dfa6275118034310703daaaa90191a6cd
+说明            : 2026-10-27 16:57 构建（早于 P0.5 三连提交），不含 P0.5 连接可靠性修复，
+                  仅作历史存档，不作为 P0.5 验收依据。
+
+----------------------------------------------------------------
+P0.5 验收结论（Codex 签收口径）
+----------------------------------------------------------------
+已签收（Android 侧连接可靠性）：
+- connectedDevice 前台服务正常；
+- Android 关蓝牙后 ~1s 显示"蓝牙已关闭"且服务存活；
+- Android 重开蓝牙无需点击自动回 Ready；
+- Activity 销毁/退后台不主动断 GATT；
+- 主动断开后前台服务停止，65s 零自动重连；
+- 指数退避递增并严格封顶 60s；
+- 日志/通知/私有目录无 MAC 持久化；
+- START_NOT_STICKY 符合隐私优先。
+独立缺口（记为 P0.6/P3，不阻塞 P1）：
+- iPhone 蓝牙彻底关闭再开启后安卓长时间 connectGatt 失败，最终远端恢复未通过；
+- 锁屏状态亦未可靠恢复，不采纳"必须锁屏才能重连"；
+- 根因待专项验证（ANCS 服务重新发布发现 / Service Changed / 会话刷新 / 重新配对）；
+- 不宣称自动重新配对，不把"必须锁屏"写成产品使用条件。
+
+----------------------------------------------------------------
+已通过的命令（同源可复现）
+----------------------------------------------------------------
+gradle :app:assembleDebug --offline   (WorkBuddy 2026-10-27 23:24, BUILD SUCCESSFUL, 29s)
+  —— 使用 GRADLE_USER_HOME=work\env\.gradle（Codex 先前缓存，含全部 androidx/kotlin 依赖）
+  —— 等价于 :app:assembleDebug；本任务未重跑 test/lint（非本次交付范围）
+
+----------------------------------------------------------------
+隐私与安全
+----------------------------------------------------------------
+本文件及本次交付的全部产物均不包含通知正文、验证码、联系人、
+共享密钥、证书私钥、Token 或 IP 等敏感信息；验收报告中的 iPhone
+设备名已脱敏。
+
+----------------------------------------------------------------
+P1 交付产物（任务 2026-10-27-225955 · 短信正文与验证码链路）
+----------------------------------------------------------------
+APK 路径        : outputs\双桥-p1-debug.apk
+APK 大小        : 2948332 字节 (约 2.81 MiB / 2.95 MB)
+APK SHA-256     : 0e7d6378488e6e27953e351555deb513a2bd3addc6de334652a35cbc475b5d51
+构建方式        : gradle 9.8.0 :app:assembleDebug，离线复用 work\env\.gradle 缓存
+构建时间        : 2026-10-28 00:56（BUILD SUCCESSFUL，26s）
+设备端校验      : adb pull 设备 base.apk 的 SHA-256 与本地源逐字节一致（0e7d6378…5d51）
+安装目标        : 魅族 21 Pro（序列号 <ADB设备已识别，序列号已脱敏>），Android 16
+安装方式        : 设备旧 P0.5 由 codex 侧 work\env 默认 keystore 签名，本机构建用
+                  <本机 debug keystore 路径>，二者 debug 密钥不一致导致
+                  install -r 报 INSTALL_FAILED_UPDATE_INCOMPATIBLE；已先 uninstall 再
+                  install 成功，后续本机 -r 升级可复用同一密钥。
+权限补回        : BLUETOOTH_CONNECT / BLUETOOTH_SCAN / POST_NOTIFICATIONS /
+                  FOREGROUND_SERVICE* 已 pm grant，MainActivity 已 am start 拉起。
+版本元数据      : applicationId=com.shuangqiao.ancsdetector
+                  variant=debug  versionCode=1  versionName=0.1.0
+                  minSdk=26 (Android 8.0)  compileSdk=36  targetSdk=36
+源码状态        : 已于 2026-10-28 提交（仅 app/src/main + app/src/test，共 19 新增 + 5 修改；
+                  docs/ 与根 md 按 Codex 要求未提交）；提交后 build-i.ps1 -Task verify 全绿。
+                  注：下方"install -r 报 INSTALL_FAILED_UPDATE_INCOMPATIBLE"为旧构建（误用本机
+                  默认 keystore）的历史问题，RC1 已通过 build-i.ps1 重定向到 P0.5 同签名
+                  keystore 根因解决，install -r 可就地升级。
+单元测试        : com.shuangqiao.ancsdetector.ancs.* + AncsAttributeFetcherTest +
+                  ResolvedForwardingTest 定向运行 TEST_EXIT=0 / BUILD SUCCESSFUL
+                  （覆盖 15 条接口契约：单 in-flight、UID 去重、pre-existing 跳过、
+                   Removed 作废、超时重置 session、8192 缓冲、UTF-8 跨包、SMS 仅收、
+                   OTP 内存映射、复制仅带 token、VISIBILITY_PRIVATE、不落明文）
+真机验收        : 已完成（魅族 21 Pro / Android 16，序列号 <ADB设备已识别，序列号已脱敏>）。一条来自
+                  com.apple.MobileSMS 的测试短信（含 4 位数字验证码，按 #15 记为
+                  <已识别验证码：4位> 不记原文）被正确提取；通知栏显示「双桥 / 收到一条
+                  验证码」且 vis=PRIVATE 不显正文（dumpsys 直读确认，契约 #12 真机 PASS）；
+                  展开通知点「复制验证码」按钮，复制结果与已识别验证码一致（契约 #13
+                  正常路径 PASS，复制 action 仅带随机 token、内存 token→code 取出）；
+                  OTP/token 仅驻留内存 OtpTokenStore、用户点击后 consume 删除（#11 部分
+                  PASS：尚缺 TTL / 容量上限 / 未点击自动删除 / 发布失败删除 / session
+                  结束统一清理）；60s 同值清理已接 SmsOtpCopyReceiver（#14 实现存在，
+                  真机行为与 Android 13+ 敏感剪贴板标记 EXTRA_IS_SENSITIVE 待验证）。
+结论            : P1 正常路径端到端冒烟测试 PASS（真实 Apple Messages 通知完成属性获取、
+                  OTP 识别、隐私通知、token 点击复制）；因 #11 部分 PASS、#14 未真机验证，
+                  且异常分片 / Removed 迟到响应 / 超时 session rebuild / Control Point
+                  异步写 / OTP 误判抑制 / token TTL / 敏感剪贴板 / 同签名构建尚未完成修复
+                  复测，P1 最终验收仍为 PENDING。
+适配项          : 魅族 Flyme 对 ancs_connection 渠道通知折叠/低优先级展示（logcat
+                  NotificationFilter isValid false），导致横幅不显著；通知内容本身正确
+                  生成并可见。列为后续展示适配（P1.1 / P2），不影响核心契约。
+
+----------------------------------------------------------------
+P1 RC1 交付产物（任务 2026-10-28-173523 · 三审通过后真机验收候选）
+----------------------------------------------------------------
+源码状态        : 已提交（HEAD 位于 e51ff37 之后的新提交；git 仅暂存 app/src/main 与
+                  app/src/test，共 27 个文件；docs/、AGENTS.md、PROJECT_HANDOFF.md、
+                  README.md 等按任务要求未提交）。
+提交信息        : feat(p1): ANCS 分片解析/请求状态机/超时重建/Control Point 异步写/OTP 抑制
+三审结论        : Codex 三审 PASS（9 项复核全部 PASS），进入 RC1 真机验收；尚未最终签收 P1。
+构建方式        : gradle 9.8.0 + tools\build-i.ps1 -Task verify（GRADLE_USER_HOME 重定向至
+                  work\env\.gradle，离线复用缓存；HOME/USERPROFILE/TEMP 重定向到 I 盘，不落 C 盘）
+构建结果        : BUILD SUCCESSFUL；单元测试 85 个，0 failed / 0 errors / 0 skipped；
+                  lintDebug 0 error；assembleDebug 通过。
+APK 路径        : outputs\双桥-p1-rc1-debug.apk
+APK 大小        : 3009787 字节 (约 2.87 MiB / 3.01 MB)
+APK SHA-256     : 6e6c788df95475549935d7f70b24a1b2fd259dc1416f1a6c9b109cab11c2aec5
+证书 SHA-256     : 93ffd6217193656802b2a551aeca433d65c9d15bdd2fdf3c3dafa3b510c8c54f
+                  （与 P0.5 证书逐字节一致 → install -r 可就地升级，旧不兼容问题已根因解决）
+版本元数据      : applicationId=com.shuangqiao.ancsdetector
+                  variant=debug  versionCode=1  versionName=0.1.0
+                  minSdk=26 (Android 8.0)  compileSdk=36  targetSdk=36
+APK 来源        : app\build\outputs\apk\debug\app-debug.apk（cp -f 复制，逐字节一致）
+安装计划        : adb install -r（禁止 uninstall）；当前 adb devices 无设备，待手机连接后执行。
+真机验收        : 已完成（2026-10-28 19:28，魅族 21 Pro / Android 16，序列号 <ADB设备已识别，
+                  序列号已脱敏>）。WorkBuddy 全程只读核查（uiautomator dump / dumpsys notification /
+                  日志文本），未点屏、未发真实短信。验收覆盖三项：
+                  #35 Ready：UI 显示「已连接」（Ready 等价态），ANCS 订阅就绪，Social
+                    (category=4) 通知持续流动；蓝牙循环后重新 am start 拉起仍显示「已连接」，稳定。
+                  #36 蓝牙关→开自动恢复：svc bluetooth disable → App 诚实显示「蓝牙已关闭」
+                    （Bluetooth state=BluetoothOff，无假 Ready）；enable → Schedule Bluetooth
+                    recovery delayMs=1000 → Connecting→Connected→ANCS discovered→subscriptions
+                    ready → 回到「已连接」，且无需重新选择设备（进程内选择保留）。验证了
+                    rebuildSession→transition(Failed) 对假 Ready 死锁的规避。
+                  #37 OTP 识别/通知/复制：用另一台手机向 iPhone 号码发一条虚构验证码短信 →
+                    iPhone 弹通知 → 经 BLE/ANCS 中继 → 魅族双桥弹「双桥 / 收到一条验证码」
+                    通知（独立渠道 ancs_otp，dumpsys 确认 ancs_otp 与 ancs_connection 均已
+                    注册）→ 用户点「复制验证码」→ 验证码进入剪贴板（用户亲测确认）。
+                    隐私（契约 #12）：通知固定文案，不显示验证码原文 → PASS；
+                    独立渠道（ancs_otp ≠ ancs_connection）→ PASS；
+                    复制仅带随机 token、内存 token→code（契约 #13）→ PASS；
+                    token 内存驻留 + 60s TTL + 有界容量 + 点击 consume 删除（#11 RC1 已修，单测覆盖）→ PASS；
+                    敏感剪贴板：Android 13+ EXTRA_IS_SENSITIVE 显式标记（SmsOtpCopyReceiver，
+                    代码审查确认）；运行时因 Android 12+ 剪贴板硬化 shell 无法读取剪贴板，
+                    未能 adb 直读验证，以代码审查 + 用户确认佐证。
+                  OTP 通知运行时快照未取得（通知在被划掉/自动取消前未截到；一处 dump 误抓到
+                    系统短信 app 界面而非双桥），但渠道注册、用户确认、代码审查三者一致指向 PASS。
+安装备注        : 真机验收使用「设备匹配测试版」双桥-p1-rc1-device.apk（与官方 RC1 代码逐字节一致、
+                  仅签名块不同）以 install -r 就地升级；该版仅本轮验收用，不作为正式交付 APK。
+                  官方 RC1 双桥-p1-rc1-debug.apk 保持 P0.5/RC1 统一测试签名（93ffd621…8c54f）。
+剩余风险        : 以下原列风险经 RC1 真机回归已消解——timeout 重连恢复（#36 PASS）、
+                  Flyme 蓝牙栈写回调顺序（85 单测 + 真机恢复 PASS）、install -r 就地升级
+                  （device 版 install -r Success）、真实短信属性取回（#37 真机 PASS）、
+                  Flyme 新渠道展示（ancs_otp 已注册并弹通知）。唯一未运行时直读项：敏感剪贴板
+                  标记（Android 16 剪贴板硬化，以代码审查佐证）。
+RC1 结论        : P1 RC1 真机验收 PASS（Ready + 蓝牙关开自动恢复无假 Ready + OTP 隐私通知/
+                  独立渠道/复制/内存 token 全通过）。建议 Codex 据此最终签收 P1。
+
+----------------------------------------------------------------
+P1.1 交付产物（任务 2026-10-28-194846 · 自动复制与历史记录；收尾任务 2026-10-29-122208）
+----------------------------------------------------------------
+源码状态        : Task 1–8 全部提交（5a65327 领域模型 → dc23f44 历史存储 → f995715 历史仓储 →
+                  93dcab1 全 App 解析+来源规则 → ff77308 统一剪贴板控制器 → 7773e02 统一分发器 →
+                  042cf75/ab72924 C 首页改版+卡片修复），HEAD=ab72924，分支 codex/ancs-detector。
+构建结果        : tools\build-i.ps1 -Task verify 全绿；136 tests / 0 failed / 0 errors / 0 skipped；
+                  lintDebug 通过；assembleDebug 通过。
+APK 路径        : outputs\双桥-p1-1-debug.apk
+APK 大小        : 3062031 字节 (约 2.92 MiB / 3.06 MB)
+APK SHA-256     : 7bee35b8be3b4de4c14ca17792b3dd1f889972d45afe844919a7a9ad877b9f18
+一致性校验      : 源产物 / 副本 / 设备端 base.apk（adb pull）三方 SHA-256 一致（cmp IDENTICAL）
+证书 SHA-256    : 93ffd6217193656802b2a551aeca433d65c9d15bdd2fdf3c3dafa3b510c8c54f
+                  （work\env\.android\debug.keystore，与 P0.5/RC1 同签名 → install -r 可就地升级）
+版本元数据      : applicationId=com.shuangqiao.ancsdetector
+                  variant=debug  versionCode=1  versionName=0.1.0
+                  minSdk=26  compileSdk=36  targetSdk=36
+真机验收        : PASS（2026-10-29 12:11–12:14，魅族 21 Pro / Android 16，真实验证码实测）：
+                  自动复制（通知「验证码已自动复制」+用户亲测）、卡片真实倒计时 92s→「复制已过期」、
+                  历史收录与行展示、落盘 run-as 直读 otp_history_v1（SQH1+UUID，300B）、
+                  force-stop 恢复（过期态正确保持）、Ready+LE 稳定、
+                  三条底线（Manifest 无 INTERNET 权限 / 验证码不进日志 / 无硬编码密钥）。
+                  单测 PASS 未真机注入：同码重发重新计时、50 条容量、3 天边界、复制失败场景。
+                  未单独真实触发：微信/QQ 通知端到端（逻辑有单测，如实记录）。
+                  详见 docs\testing\p1-1-auto-copy-history-result-2026-10-29.md（配套清单
+                  docs\testing\p1-1-auto-copy-history-checklist.md）。
+环境备注        : 重装后首连「秒断」为系统蓝牙配对密钥失效+手动配对走 BR/EDR 通道的环境问题，
+                  两边删配对后由双桥连接触发 BLE 重新配对即恢复稳定（与 RC1 一致），非代码缺陷。
+观察项          : 设备选择不持久化（P1 已有行为，非阻断，可后续优化）。
+P1.1 结论       : 八个 Task 全部完成，真机验收 PASS，建议正式签收 P1.1。
+================================================================
