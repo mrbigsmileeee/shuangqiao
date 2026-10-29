@@ -1,49 +1,46 @@
 package com.shuangqiao.ancsdetector.ui
 
 import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
+import com.shuangqiao.ancsdetector.device.SavedDevice
+import com.shuangqiao.ancsdetector.startup.DeviceSetupState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ConnectionUiPolicyTest {
+    private val device = SavedDevice("AA:BB:CC:DD:EE:FF", "iPhone")
+
     @Test
-    fun `connect is enabled only for a selected device in a startable state`() {
+    fun `unconfigured device shows one setup action`() {
         assertEquals(
-            ConnectionControls(connectEnabled = true, disconnectEnabled = false),
-            ConnectionUiPolicy.controls(AncsConnectionState.Idle, hasSelectedDevice = true),
-        )
-        assertEquals(
-            ConnectionControls(connectEnabled = false, disconnectEnabled = false),
-            ConnectionUiPolicy.controls(AncsConnectionState.Idle, hasSelectedDevice = false),
-        )
-        assertEquals(
-            ConnectionControls(connectEnabled = true, disconnectEnabled = false),
-            ConnectionUiPolicy.controls(
-                AncsConnectionState.PermissionRequired,
-                hasSelectedDevice = true,
+            ConnectionControls(
+                primaryAction = ConnectionAction.SetupIphone,
+                secondaryAction = null,
+                disconnectVisible = false,
             ),
-        )
-        assertEquals(
-            ConnectionControls(connectEnabled = true, disconnectEnabled = false),
             ConnectionUiPolicy.controls(
-                AncsConnectionState.Failed("service start failed"),
-                hasSelectedDevice = true,
+                setupState = DeviceSetupState.Unconfigured,
+                connectionState = AncsConnectionState.Idle,
             ),
         )
     }
 
     @Test
-    fun `paused reconnect exposes a simple retry action`() {
+    fun `configured idle relies on automatic startup instead of a connect button`() {
         assertEquals(
-            ConnectionControls(connectEnabled = true, disconnectEnabled = false),
+            ConnectionControls(
+                primaryAction = null,
+                secondaryAction = null,
+                disconnectVisible = false,
+            ),
             ConnectionUiPolicy.controls(
-                AncsConnectionState.ReconnectPaused,
-                hasSelectedDevice = true,
+                setupState = DeviceSetupState.Configured(device),
+                connectionState = AncsConnectionState.Idle,
             ),
         )
     }
 
     @Test
-    fun `active connection states disable connect and allow explicit disconnect`() {
+    fun `active connection hides setup actions and keeps explicit disconnect`() {
         val activeStates = listOf(
             AncsConnectionState.Connecting,
             AncsConnectionState.DiscoveringServices,
@@ -55,19 +52,60 @@ class ConnectionUiPolicyTest {
 
         activeStates.forEach { state ->
             assertEquals(
-                ConnectionControls(connectEnabled = false, disconnectEnabled = true),
-                ConnectionUiPolicy.controls(state, hasSelectedDevice = true),
+                "state=$state",
+                ConnectionControls(
+                    primaryAction = null,
+                    secondaryAction = null,
+                    disconnectVisible = true,
+                ),
+                ConnectionUiPolicy.controls(
+                    setupState = DeviceSetupState.Configured(device),
+                    connectionState = state,
+                ),
             )
         }
     }
 
     @Test
-    fun `terminal user disconnect can start a new selected connection`() {
+    fun `configured permission problem offers a retry action`() {
         assertEquals(
-            ConnectionControls(connectEnabled = true, disconnectEnabled = false),
+            ConnectionControls(
+                primaryAction = ConnectionAction.RetryConnection,
+                secondaryAction = null,
+                disconnectVisible = false,
+            ),
             ConnectionUiPolicy.controls(
-                AncsConnectionState.Disconnected("requested by user"),
-                hasSelectedDevice = true,
+                setupState = DeviceSetupState.Configured(device),
+                connectionState = AncsConnectionState.PermissionRequired,
+            ),
+        )
+    }
+    @Test
+    fun `paused reconnect offers retry first and repair second`() {
+        assertEquals(
+            ConnectionControls(
+                primaryAction = ConnectionAction.RetryConnection,
+                secondaryAction = ConnectionAction.RePair,
+                disconnectVisible = false,
+            ),
+            ConnectionUiPolicy.controls(
+                setupState = DeviceSetupState.Configured(device),
+                connectionState = AncsConnectionState.ReconnectPaused,
+            ),
+        )
+    }
+
+    @Test
+    fun `stale bonded device offers only repair`() {
+        assertEquals(
+            ConnectionControls(
+                primaryAction = ConnectionAction.RePair,
+                secondaryAction = null,
+                disconnectVisible = false,
+            ),
+            ConnectionUiPolicy.controls(
+                setupState = DeviceSetupState.NeedsRepair(device),
+                connectionState = AncsConnectionState.Idle,
             ),
         )
     }

@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.view.View
 import android.widget.Button
 import android.widget.ListView
 import android.widget.TextView
@@ -20,7 +22,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
 import com.shuangqiao.ancsdetector.history.HistoryFilter
 import com.shuangqiao.ancsdetector.service.AncsConnectionService
+import com.shuangqiao.ancsdetector.startup.DeviceSetupState
+import com.shuangqiao.ancsdetector.startup.StartupAction
 import com.shuangqiao.ancsdetector.ui.BluetoothPermissionPolicy
+import com.shuangqiao.ancsdetector.ui.ConnectionAction
 import com.shuangqiao.ancsdetector.ui.ConnectionUiPolicy
 import com.shuangqiao.ancsdetector.ui.HistoryListAdapter
 import com.shuangqiao.ancsdetector.ui.OtpCardState
@@ -35,28 +40,34 @@ class MainActivity : ComponentActivity() {
     private lateinit var latestOtpCodeText: TextView
     private lateinit var latestOtpCountdownText: TextView
     private lateinit var latestOtpCopyButton: Button
-    private lateinit var connectButton: Button
+    private lateinit var primaryActionButton: Button
+    private lateinit var secondaryActionButton: Button
     private lateinit var disconnectButton: Button
     private lateinit var filterAllButton: Button
     private lateinit var filterOtpButton: Button
     private lateinit var filterWechatButton: Button
     private lateinit var filterQqButton: Button
     private lateinit var historyAdapter: HistoryListAdapter
-    private var selectedAddress: String? = null
+
+    private var primaryAction: ConnectionAction? = null
+    private var secondaryAction: ConnectionAction? = null
     private var pendingBluetoothAction: PendingBluetoothAction? = null
-    private var notificationPermissionPending = false
+    private var bluetoothPermissionRequestPending = false
+    private var bluetoothEnableRequestPending = false
+    private var bluetoothPermissionDenied = false
+    private var notificationPermissionRequested = false
 
     private val bluetoothPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        val action = pendingBluetoothAction
-        pendingBluetoothAction = null
-        if (granted && action != null) {
-            continueBluetoothAction(action)
-        } else if (!granted) {
-            if (action == PendingBluetoothAction.CONNECT) {
-                viewModel.onPermissionRequired()
-            }
+        bluetoothPermissionRequestPending = false
+        if (granted) {
+            bluetoothPermissionDenied = false
+            pendingBluetoothAction?.let(::ensureBluetoothReady) ?: applyStartupAction()
+        } else {
+            pendingBluetoothAction = null
+            bluetoothPermissionDenied = true
+            viewModel.onPermissionRequired()
             statusText.text = getString(R.string.bluetooth_permission_denied)
         }
     }
@@ -64,11 +75,10 @@ class MainActivity : ComponentActivity() {
     private val enableBluetoothLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
-        val action = pendingBluetoothAction
-        pendingBluetoothAction = null
-        if (viewModel.isBluetoothEnabled && action != null) {
-            continueBluetoothAction(action)
-        } else if (!viewModel.isBluetoothEnabled) {
+        bluetoothEnableRequestPending = false
+        if (viewModel.isBluetoothEnabled) {
+            pendingBluetoothAction?.let(::ensureBluetoothReady) ?: applyStartupAction()
+        } else {
             statusText.text = getString(R.string.bluetooth_disabled)
         }
     }
@@ -76,10 +86,7 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
-        if (notificationPermissionPending) {
-            notificationPermissionPending = false
-            startConnectionService()
-        }
+        notificationPermissionRequested = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +95,12 @@ class MainActivity : ComponentActivity() {
         bindViews()
         bindActions()
         observeViewModel()
+        applyStartupAction()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyStartupAction()
     }
 
     private fun bindViews() {
@@ -97,7 +110,8 @@ class MainActivity : ComponentActivity() {
         latestOtpCodeText = findViewById(R.id.latestOtpCodeText)
         latestOtpCountdownText = findViewById(R.id.latestOtpCountdownText)
         latestOtpCopyButton = findViewById(R.id.latestOtpCopyButton)
-        connectButton = findViewById(R.id.connectButton)
+        primaryActionButton = findViewById(R.id.primaryActionButton)
+        secondaryActionButton = findViewById(R.id.secondaryActionButton)
         disconnectButton = findViewById(R.id.disconnectButton)
         filterAllButton = findViewById(R.id.filterAllButton)
         filterOtpButton = findViewById(R.id.filterOtpButton)
@@ -114,18 +128,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun bindActions() {
-        findViewById<Button>(R.id.chooseDeviceButton).setOnClickListener {
-            ensureBluetoothReady(PendingBluetoothAction.SHOW_DEVICES)
-        }
-        connectButton.setOnClickListener {
-            ensureBluetoothReady(PendingBluetoothAction.CONNECT)
-        }
+        primaryActionButton.setOnClickListener { primaryAction?.let(::performConnectionAction) }
+        secondaryActionButton.setOnClickListener { secondaryAction?.let(::performConnectionAction) }
         disconnectButton.setOnClickListener {
             pendingBluetoothAction = null
-            notificationPermissionPending = false
             viewModel.disconnectByUser()
             stopService(Intent(this, AncsConnectionService::class.java))
-            renderControls(viewModel.state.value)
+            renderConnectionControls()
         }
         latestOtpCopyButton.setOnClickListener {
             val active = viewModel.otpCardState.value as? OtpCardState.Active ?: return@setOnClickListener
@@ -143,7 +152,13 @@ class MainActivity : ComponentActivity() {
                 launch {
                     viewModel.state.collect { state ->
                         statusText.text = getString(R.string.connection_state, state.label)
-                        renderControls(state)
+                        renderConnectionControls()
+                    }
+                }
+                launch {
+                    viewModel.deviceSetupState.collect { setupState ->
+                        renderSelectedDevice(setupState)
+                        renderConnectionControls()
                     }
                 }
                 launch {
@@ -156,6 +171,170 @@ class MainActivity : ComponentActivity() {
                     viewModel.otpCardState.collect(::renderOtpCard)
                 }
             }
+        }
+    }
+
+    private fun applyStartupAction() {
+        if (!viewModel.hasBluetoothAdapter) {
+            statusText.text = getString(R.string.bluetooth_unavailable)
+            return
+        }
+
+        when (val action = viewModel.resolveStartupAction(hasConnectPermission())) {
+            StartupAction.ShowSetup,
+            is StartupAction.ShowNeedsRepair,
+            StartupAction.NoOp,
+            -> renderConnectionControls()
+
+            StartupAction.RequestBluetoothPermission -> requestBluetoothPermission()
+            StartupAction.RequestBluetoothEnable -> requestBluetoothEnable()
+            is StartupAction.RestoreAndConnect -> {
+                viewModel.prepareRememberedConnection(action.device)
+                    .onSuccess { startPreparedConnection() }
+                    .onFailure(::showConnectionFailure)
+            }
+        }
+    }
+
+    private fun performConnectionAction(action: ConnectionAction) {
+        when (action) {
+            ConnectionAction.SetupIphone -> ensureBluetoothReady(PendingBluetoothAction.SHOW_DEVICES)
+            ConnectionAction.RetryConnection -> retryConnection()
+            ConnectionAction.RePair -> openBluetoothSettingsForRepair()
+        }
+    }
+
+    private fun retryConnection() {
+        if (!hasConnectPermission()) {
+            bluetoothPermissionDenied = false
+            requestBluetoothPermission()
+            return
+        }
+        if (!viewModel.isBluetoothEnabled) {
+            requestBluetoothEnable()
+            return
+        }
+        if (viewModel.state.value == AncsConnectionState.ReconnectPaused) {
+            viewModel.retryAfterPause()
+            return
+        }
+        viewModel.retryConfiguredConnection()
+            .onSuccess { startPreparedConnection() }
+            .onFailure(::showConnectionFailure)
+    }
+
+    private fun ensureBluetoothReady(action: PendingBluetoothAction) {
+        if (!viewModel.hasBluetoothAdapter) {
+            statusText.text = getString(R.string.bluetooth_unavailable)
+            return
+        }
+        if (!hasConnectPermission()) {
+            pendingBluetoothAction = action
+            bluetoothPermissionDenied = false
+            requestBluetoothPermission()
+            return
+        }
+        if (!viewModel.isBluetoothEnabled) {
+            pendingBluetoothAction = action
+            requestBluetoothEnable()
+            return
+        }
+        pendingBluetoothAction = null
+        when (action) {
+            PendingBluetoothAction.SHOW_DEVICES -> showBondedDevicePicker()
+        }
+    }
+
+    private fun requestBluetoothPermission() {
+        if (bluetoothPermissionDenied || bluetoothPermissionRequestPending) return
+        bluetoothPermissionRequestPending = true
+        bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+    }
+
+    private fun requestBluetoothEnable() {
+        if (bluetoothEnableRequestPending) return
+        bluetoothEnableRequestPending = true
+        enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    }
+
+    private fun showBondedDevicePicker() {
+        val devices = viewModel.bondedDevices()
+        if (devices.isEmpty()) {
+            statusText.text = getString(R.string.no_bonded_devices)
+            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.choose_bonded_device)
+            .setItems(devices.map(BondedDeviceItem::label).toTypedArray()) { _, which ->
+                viewModel.rememberAndPrepareConnection(devices[which])
+                    .onSuccess { startPreparedConnection() }
+                    .onFailure(::showConnectionFailure)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startPreparedConnection() {
+        startConnectionService()
+        requestNotificationPermissionIfNeeded()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !notificationPermissionRequested
+        ) {
+            notificationPermissionRequested = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun startConnectionService() {
+        try {
+            startForegroundService(Intent(this, AncsConnectionService::class.java))
+        } catch (_: RuntimeException) {
+            viewModel.abortConnection(getString(R.string.connection_service_start_failed))
+        }
+    }
+
+    private fun openBluetoothSettingsForRepair() {
+        viewModel.clearRememberedDeviceForRepair()
+        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+
+    private fun showConnectionFailure(error: Throwable) {
+        statusText.text = error.message ?: getString(R.string.connection_failed)
+    }
+
+    private fun renderSelectedDevice(state: DeviceSetupState) {
+        selectedDeviceText.text = when (state) {
+            DeviceSetupState.Unconfigured -> getString(R.string.no_device_selected)
+            is DeviceSetupState.Configured -> state.device.label ?: getString(R.string.iphone_configured)
+            is DeviceSetupState.NeedsRepair -> getString(R.string.device_needs_repair)
+        }
+    }
+
+    private fun renderConnectionControls() {
+        val controls = ConnectionUiPolicy.controls(
+            setupState = viewModel.deviceSetupState.value,
+            connectionState = viewModel.state.value,
+        )
+        primaryAction = controls.primaryAction
+        secondaryAction = controls.secondaryAction
+        renderActionButton(primaryActionButton, controls.primaryAction)
+        renderActionButton(secondaryActionButton, controls.secondaryAction)
+        disconnectButton.visibility = if (controls.disconnectVisible) View.VISIBLE else View.GONE
+    }
+
+    private fun renderActionButton(button: Button, action: ConnectionAction?) {
+        button.visibility = if (action == null) View.GONE else View.VISIBLE
+        button.text = when (action) {
+            ConnectionAction.SetupIphone -> getString(R.string.setup_iphone)
+            ConnectionAction.RetryConnection -> getString(R.string.retry_connection)
+            ConnectionAction.RePair -> getString(R.string.repair_iphone)
+            null -> ""
         }
     }
 
@@ -197,88 +376,6 @@ class MainActivity : ComponentActivity() {
         ).show()
     }
 
-    private fun ensureBluetoothReady(action: PendingBluetoothAction) {
-        if (!viewModel.hasBluetoothAdapter) {
-            statusText.text = getString(R.string.bluetooth_unavailable)
-            return
-        }
-        if (!hasConnectPermission()) {
-            pendingBluetoothAction = action
-            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-            return
-        }
-        if (!viewModel.isBluetoothEnabled) {
-            pendingBluetoothAction = action
-            enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
-            return
-        }
-        continueBluetoothAction(action)
-    }
-
-    private fun continueBluetoothAction(action: PendingBluetoothAction) {
-        when (action) {
-            PendingBluetoothAction.SHOW_DEVICES -> showBondedDevicePicker()
-            PendingBluetoothAction.CONNECT -> prepareAndStartConnection()
-        }
-    }
-
-    private fun showBondedDevicePicker() {
-        val devices = viewModel.bondedDevices()
-        if (devices.isEmpty()) {
-            statusText.text = getString(R.string.no_bonded_devices)
-            return
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle(R.string.choose_bonded_device)
-            .setItems(devices.map(BondedDeviceItem::label).toTypedArray()) { _, which ->
-                val selected = devices[which]
-                selectedAddress = selected.address
-                selectedDeviceText.text = selected.label
-                renderControls(viewModel.state.value)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun prepareAndStartConnection() {
-        val address = selectedAddress ?: return
-        viewModel.prepareConnection(address).onSuccess {
-            renderControls(viewModel.state.value)
-            requestNotificationPermissionOrStartService()
-        }.onFailure { error ->
-            statusText.text = error.message ?: getString(R.string.connection_failed)
-        }
-    }
-
-    private fun requestNotificationPermissionOrStartService() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermissionPending = true
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            startConnectionService()
-        }
-    }
-
-    private fun startConnectionService() {
-        try {
-            startForegroundService(Intent(this, AncsConnectionService::class.java))
-        } catch (_: RuntimeException) {
-            viewModel.abortConnection(getString(R.string.connection_service_start_failed))
-        }
-    }
-
-    private fun renderControls(state: AncsConnectionState) {
-        val controls = ConnectionUiPolicy.controls(
-            state = state,
-            hasSelectedDevice = selectedAddress != null,
-        )
-        connectButton.isEnabled = controls.connectEnabled
-        disconnectButton.isEnabled = controls.disconnectEnabled
-    }
-
     private fun hasConnectPermission(): Boolean {
         val permission = BluetoothPermissionPolicy.runtimePermissions().singleOrNull() ?: return true
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -287,6 +384,5 @@ class MainActivity : ComponentActivity() {
 
     private enum class PendingBluetoothAction {
         SHOW_DEVICES,
-        CONNECT,
     }
 }

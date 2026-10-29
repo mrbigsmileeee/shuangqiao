@@ -13,6 +13,7 @@ import com.shuangqiao.ancsdetector.history.SystemClockImpl
 import com.shuangqiao.ancsdetector.service.AndroidClipboardWriter
 import com.shuangqiao.ancsdetector.service.ClipboardController
 import com.shuangqiao.ancsdetector.service.HandlerScheduler
+import com.shuangqiao.ancsdetector.startup.StartupCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,8 @@ class ShuangqiaoApp : Application() {
             ),
         )
     }
+
+    val startupCoordinator: StartupCoordinator by lazy { StartupCoordinator() }
 
     val historyRepository: HistoryRepository by lazy {
         HistoryRepository.fromContext(

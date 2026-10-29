@@ -82,7 +82,9 @@ class AncsConnectionService : Service() {
 
         observeStateForNotification()
         observeResolvedNotifications()
-        repository.beginConnection()
+        if (repository.intent.value !is ConnectionIntent.Active) {
+            repository.beginConnection()
+        }
         return START_NOT_STICKY
     }
 
