@@ -11,5 +11,7 @@ work/
 *.p12
 *.pkcs12
 outputs/
+# 主会话 <-> 双桥会话 的文件桥（半自动交换消息用，不进仓库）
+bridge/
 .superpowers/sdd/
 *.iml
