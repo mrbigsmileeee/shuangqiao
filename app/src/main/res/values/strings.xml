@@ -34,4 +34,21 @@
     <string name="filter_wechat">微信</string>
     <string name="filter_qq">QQ</string>
     <string name="history_empty">暂无历史通知</string>
+
+    <string name="onboarding_title">把 iPhone 通知搬到安卓</string>
+    <string name="onboarding_bluetooth_permission_message">先允许“附近设备”权限，双桥才能连接你的 iPhone。</string>
+    <string name="onboarding_permission_settings_message">附近设备权限已被关闭，请在系统设置中重新开启。</string>
+    <string name="onboarding_enable_bluetooth_message">请打开安卓蓝牙，回来后双桥会自动继续。</string>
+    <string name="onboarding_pair_message">还没有可选设备。请先在系统蓝牙设置中与 iPhone 配对，完成后返回双桥。</string>
+    <string name="onboarding_select_message">请在 iPhone 上确认：\n1. 蓝牙已开启\n2. 已开启“共享系统通知”\n3. 通知“显示预览”设为“始终”\n\n然后选择你的 iPhone：</string>
+    <string name="onboarding_unavailable_message">这台安卓设备没有可用的蓝牙功能，无法使用双桥。</string>
+    <string name="onboarding_allow_bluetooth">允许附近设备</string>
+    <string name="onboarding_open_app_settings">去系统设置开启</string>
+    <string name="onboarding_enable_bluetooth">打开蓝牙</string>
+    <string name="onboarding_open_bluetooth_settings">去蓝牙设置配对</string>
+    <string name="onboarding_find_iphone">找不到 iPhone？去蓝牙设置</string>
+    <string name="unnamed_device">未命名设备</string>
+    <string name="iphone_settings_help">iPhone 设置帮助</string>
+    <string name="iphone_settings_help_message">请在 iPhone 上确认：\n\n1. 蓝牙已开启\n2. 已开启“共享系统通知”\n3. 通知“显示预览”设为“始终”</string>
+    <string name="enable_notifications">开启通知提醒</string>
 </resources>

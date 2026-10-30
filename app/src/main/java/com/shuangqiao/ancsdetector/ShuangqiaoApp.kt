@@ -10,6 +10,9 @@ import com.shuangqiao.ancsdetector.device.LastDeviceStore
 import com.shuangqiao.ancsdetector.device.PreferencesLastDeviceStore
 import com.shuangqiao.ancsdetector.history.HistoryRepository
 import com.shuangqiao.ancsdetector.history.SystemClockImpl
+import com.shuangqiao.ancsdetector.onboarding.OnboardingCoordinator
+import com.shuangqiao.ancsdetector.onboarding.PermissionRequestHistory
+import com.shuangqiao.ancsdetector.onboarding.PreferencesPermissionRequestHistory
 import com.shuangqiao.ancsdetector.service.AndroidClipboardWriter
 import com.shuangqiao.ancsdetector.service.ClipboardController
 import com.shuangqiao.ancsdetector.service.HandlerScheduler
@@ -43,7 +46,16 @@ class ShuangqiaoApp : Application() {
         )
     }
 
+    val permissionRequestHistory: PermissionRequestHistory by lazy {
+        PreferencesPermissionRequestHistory(
+            AndroidStringPreferences(
+                getSharedPreferences(PERMISSION_REQUEST_PREFERENCES, MODE_PRIVATE),
+            ),
+        )
+    }
+
     val startupCoordinator: StartupCoordinator by lazy { StartupCoordinator() }
+    val onboardingCoordinator: OnboardingCoordinator by lazy { OnboardingCoordinator() }
 
     val historyRepository: HistoryRepository by lazy {
         HistoryRepository.fromContext(
@@ -63,5 +75,6 @@ class ShuangqiaoApp : Application() {
 
     private companion object {
         const val LAST_DEVICE_PREFERENCES = "shuangqiao_last_device"
+        const val PERMISSION_REQUEST_PREFERENCES = "shuangqiao_permission_requests"
     }
 }

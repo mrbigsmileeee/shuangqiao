@@ -10,6 +10,9 @@ import com.shuangqiao.ancsdetector.device.SavedDevice
 import com.shuangqiao.ancsdetector.history.HistoryFilter
 import com.shuangqiao.ancsdetector.history.HistoryRecord
 import com.shuangqiao.ancsdetector.history.HistorySourceResolver
+import com.shuangqiao.ancsdetector.onboarding.BluetoothPermissionDisposition
+import com.shuangqiao.ancsdetector.onboarding.OnboardingInputs
+import com.shuangqiao.ancsdetector.onboarding.OnboardingStep
 import com.shuangqiao.ancsdetector.service.ClipboardCopyState
 import com.shuangqiao.ancsdetector.startup.BondedDeviceSnapshot
 import com.shuangqiao.ancsdetector.startup.DeviceSetupState
@@ -34,6 +37,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val historyRepository = app.historyRepository
     private val lastDeviceStore = app.lastDeviceStore
     private val startupCoordinator = app.startupCoordinator
+    private val onboardingCoordinator = app.onboardingCoordinator
     private val mutableSelectedFilter = MutableStateFlow(HistoryFilter.ALL)
     private val mutableDeviceSetupState = MutableStateFlow<DeviceSetupState>(
         lastDeviceStore.read()?.let(DeviceSetupState::Configured) ?: DeviceSetupState.Unconfigured,
@@ -95,12 +99,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .orEmpty()
         .map { device ->
             BondedDeviceItem(
-                name = device.name?.takeIf { it.isNotBlank() } ?: "Unnamed device",
+                name = device.name?.trim().orEmpty(),
                 address = device.address,
             )
         }
         .sortedWith(compareBy(BondedDeviceItem::name, BondedDeviceItem::address))
 
+    fun resolveOnboardingStep(permission: BluetoothPermissionDisposition): OnboardingStep {
+        val permissionGranted = permission == BluetoothPermissionDisposition.Granted
+        val enabled = permissionGranted && isBluetoothEnabled
+        val devices = if (enabled) bondedDevices() else emptyList()
+        return onboardingCoordinator.resolve(
+            OnboardingInputs(
+                setupState = mutableDeviceSetupState.value,
+                bluetoothAdapterPresent = hasBluetoothAdapter,
+                bluetoothPermission = permission,
+                bluetoothEnabled = enabled,
+                bondedDevices = devices,
+            ),
+        )
+    }
     fun resolveStartupAction(hasBluetoothPermission: Boolean): StartupAction {
         val savedDevice = lastDeviceStore.read()
         val existingSetupState = mutableDeviceSetupState.value
@@ -144,7 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @SuppressLint("MissingPermission")
     fun rememberAndPrepareConnection(item: BondedDeviceItem): Result<Unit> = runCatching {
         val current = requireBondedDevice(item.address)
-        val saved = SavedDevice(address = current.address, label = current.name)
+        val saved = SavedDevice(address = current.address, label = current.name.takeIf(String::isNotBlank))
         lastDeviceStore.save(saved)
         mutableDeviceSetupState.value = DeviceSetupState.Configured(saved)
         repository.prepareConnection(saved.address)
@@ -153,7 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @SuppressLint("MissingPermission")
     fun prepareRememberedConnection(device: SavedDevice): Result<Unit> = runCatching {
         val current = requireBondedDevice(device.address)
-        val refreshed = SavedDevice(address = current.address, label = current.name)
+        val refreshed = SavedDevice(address = current.address, label = current.name.takeIf(String::isNotBlank))
         lastDeviceStore.save(refreshed)
         mutableDeviceSetupState.value = DeviceSetupState.Configured(refreshed)
         repository.prepareConnection(refreshed.address)
