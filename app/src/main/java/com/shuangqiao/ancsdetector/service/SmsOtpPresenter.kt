@@ -80,7 +80,7 @@ class SmsOtpPresenter(
 
     private companion object {
         const val NOTIFICATION_ID = 1002
-        const val TITLE = "双桥"
+        const val TITLE = "双机验证码"
         const val ACTION_LABEL = "复制验证码"
         val ICON = R.drawable.ic_bridge_status
     }

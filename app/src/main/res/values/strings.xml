@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">双桥</string>
-    <string name="app_title">双桥</string>
+    <string name="app_name">双机验证码</string>
+    <string name="app_title">双机验证码</string>
     <string name="initial_state">连接状态：未连接</string>
     <string name="connection_state">连接状态：%1$s</string>
     <string name="no_device_selected">尚未设置 iPhone</string>
@@ -11,8 +11,8 @@
     <string name="repair_iphone">重新配对</string>
     <string name="choose_bonded_device">选择已配对的 iPhone</string>
     <string name="disconnect">断开</string>
-    <string name="bluetooth_permission_denied">请允许“附近设备”权限，双桥才能自动连接</string>
-    <string name="bluetooth_disabled">请打开蓝牙，双桥会自动继续连接</string>
+    <string name="bluetooth_permission_denied">请允许“附近设备”权限，双机验证码才能自动连接</string>
+    <string name="bluetooth_disabled">请打开蓝牙，双机验证码会自动继续连接</string>
     <string name="bluetooth_unavailable">此设备没有可用的蓝牙适配器</string>
     <string name="no_bonded_devices">请先在系统蓝牙设置中配对 iPhone</string>
     <string name="connection_failed">连接遇到困难</string>
@@ -36,12 +36,12 @@
     <string name="history_empty">暂无历史通知</string>
 
     <string name="onboarding_title">把 iPhone 通知搬到安卓</string>
-    <string name="onboarding_bluetooth_permission_message">先允许“附近设备”权限，双桥才能连接你的 iPhone。</string>
+    <string name="onboarding_bluetooth_permission_message">先允许“附近设备”权限，双机验证码才能连接你的 iPhone。</string>
     <string name="onboarding_permission_settings_message">附近设备权限已被关闭，请在系统设置中重新开启。</string>
-    <string name="onboarding_enable_bluetooth_message">请打开安卓蓝牙，回来后双桥会自动继续。</string>
-    <string name="onboarding_pair_message">还没有可选设备。请先在系统蓝牙设置中与 iPhone 配对，完成后返回双桥。</string>
+    <string name="onboarding_enable_bluetooth_message">请打开安卓蓝牙，回来后双机验证码会自动继续。</string>
+    <string name="onboarding_pair_message">还没有可选设备。请先在系统蓝牙设置中与 iPhone 配对，完成后返回双机验证码。</string>
     <string name="onboarding_select_message">请在 iPhone 上确认：\n1. 蓝牙已开启\n2. 已开启“共享系统通知”\n3. 通知“显示预览”设为“始终”\n\n然后选择你的 iPhone：</string>
-    <string name="onboarding_unavailable_message">这台安卓设备没有可用的蓝牙功能，无法使用双桥。</string>
+    <string name="onboarding_unavailable_message">这台安卓设备没有可用的蓝牙功能，无法使用双机验证码。</string>
     <string name="onboarding_allow_bluetooth">允许附近设备</string>
     <string name="onboarding_open_app_settings">去系统设置开启</string>
     <string name="onboarding_enable_bluetooth">打开蓝牙</string>

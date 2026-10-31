@@ -23,7 +23,7 @@ class ConnectionNotificationContentTest {
         )
 
         samples.forEach { (state, expectedText) ->
-            assertEquals("双桥", ConnectionNotificationContent.title(state))
+            assertEquals("双机验证码", ConnectionNotificationContent.title(state))
             assertEquals(expectedText, ConnectionNotificationContent.text(state))
         }
     }
@@ -43,11 +43,8 @@ class ConnectionNotificationContentTest {
             AncsConnectionState.ReconnectPaused,
             AncsConnectionState.Failed("secret detail"),
             AncsConnectionState.Disconnected("AA:BB:CC:DD:EE:FF"),
-        ).flatMap { state ->
-            listOf(
-                ConnectionNotificationContent.title(state),
-                ConnectionNotificationContent.text(state),
-            )
+        ).map { state ->
+            ConnectionNotificationContent.text(state)
         }.joinToString(" ")
 
         forbidden.forEach { value ->

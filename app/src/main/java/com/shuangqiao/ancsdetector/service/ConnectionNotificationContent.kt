@@ -3,7 +3,7 @@ package com.shuangqiao.ancsdetector.service
 import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
 
 object ConnectionNotificationContent {
-    fun title(state: AncsConnectionState): String = "双桥"
+    fun title(state: AncsConnectionState): String = "双机验证码"
 
     fun text(state: AncsConnectionState): String = when (state) {
         AncsConnectionState.Idle -> "等待连接"
