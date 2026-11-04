@@ -103,4 +103,24 @@ class AncsGattClientTest {
         val ready = System.currentTimeMillis() - 1_000L
         assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(8, ready))
     }
+
+    @Test
+    fun `gatt status 0x08 decodes to connection timeout`() {
+        assertEquals("CONNECTION_TIMEOUT(0x08)", AncsGattClient.gattStatusText(0x08))
+    }
+
+    @Test
+    fun `gatt status 0x3e decodes to connection failed establishment`() {
+        assertEquals("CONNECTION_FAILED_ESTABLISHMENT(0x3e)", AncsGattClient.gattStatusText(0x3e))
+    }
+
+    @Test
+    fun `gatt status 0 decodes to success`() {
+        assertEquals("GATT_SUCCESS", AncsGattClient.gattStatusText(0))
+    }
+
+    @Test
+    fun `peer termination status 19 decodes to peer user terminate`() {
+        assertEquals("PEER_USER_TERMINATE(0x13)", AncsGattClient.gattStatusText(19))
+    }
 }

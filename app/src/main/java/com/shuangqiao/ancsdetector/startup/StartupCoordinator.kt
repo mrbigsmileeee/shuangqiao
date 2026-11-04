@@ -41,6 +41,12 @@ class StartupCoordinator {
         if (!hasBluetoothPermission) return StartupAction.RequestBluetoothPermission
         if (!isBluetoothEnabled) return StartupAction.RequestBluetoothEnable
 
+        // LE 绑定在运行时被证明失效（传输层已确认加密/绑定无法建立）。此刻不应再误报
+        // 「已配置/可直连」，直接引导用户去系统蓝牙重新配对，避免反复重试却连不上。
+        if (connectionState == AncsConnectionState.PairingFailed) {
+            return StartupAction.ShowNeedsRepair(remembered)
+        }
+
         val bonded = bondedDevices.firstOrNull {
             it.address.equals(remembered.address, ignoreCase = true)
         } ?: return StartupAction.ShowNeedsRepair(remembered)

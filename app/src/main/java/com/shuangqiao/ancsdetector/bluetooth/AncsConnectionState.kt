@@ -59,7 +59,12 @@ sealed interface AncsConnectionState {
         override val isTerminal: Boolean = true
     }
 
-    data class Disconnected(val reason: String) : AncsConnectionState {
+    /**
+     * 链路断开（对端或本地主动断开，非失败）。
+     * [statusCode] 携带底层 HCI/GATT 断线原因码（0 表示优雅断开），便于诊断抖动，
+     * 默认 null 以保持既有调用点向后兼容。绝不承载任何验证码/通知正文。
+     */
+    data class Disconnected(val reason: String, val statusCode: Int? = null) : AncsConnectionState {
         override val label: String = "已断开"
         override val isTerminal: Boolean = true
     }

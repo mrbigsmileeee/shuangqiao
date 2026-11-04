@@ -118,14 +118,17 @@ class AncsGattClient(context: Context) : AncsTransport {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (!isActive(gatt)) return
             if (status != BluetoothGatt.GATT_SUCCESS) {
+                val reason = gattStatusText(status)
                 // A peer-initiated termination (status 19) shortly after Ready is the iPhone
                 // dropping an unencrypted/non-bonded LE link. Surface it as a pairing failure
                 // instead of looping through the normal reconnect path.
                 if (isPeerTerminatedPairingFailure(status, lastReadyTimeMillis)) {
-                    pairingFailed(gatt, "Link terminated by iPhone (status $status) — LE bonding/encryption failed")
+                    pairingFailed(gatt, "Link terminated by iPhone (status $status=${gattStatusText(status)}) — LE bonding/encryption failed")
                     return
                 }
-                fail(gatt, "GATT connection status $status")
+                // 记录断线原因码（0x08=超时 / 0x3e=建立失败 等），便于日后诊断链路抖动。
+                // 不打印任何验证码或通知正文。
+                fail(gatt, "BLE link down status=$status ($reason)")
                 return
             }
 
@@ -140,8 +143,8 @@ class AncsGattClient(context: Context) : AncsTransport {
 
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     close(gatt)
-                    transition(AncsConnectionState.Disconnected("remote device closed"))
-                    log("Remote device disconnected")
+                    transition(AncsConnectionState.Disconnected("remote device closed", statusCode = status))
+                    log("Remote device disconnected status=$status (${gattStatusText(status)})")
                 }
             }
         }
@@ -445,6 +448,23 @@ class AncsGattClient(context: Context) : AncsTransport {
 
     companion object {
         const val MAX_LOG_ENTRIES = 200
+
+        /**
+         * 将底层 HCI/GATT 断线/连接原因码翻译成可读文本，便于日志与诊断。
+         * 覆盖本次抖动最常见的原因：0x08 监督超时、0x3e 建立失败、0x13 对端掐断、0x16 本地断开。
+         * 不承载任何验证码或通知正文。
+         */
+        internal fun gattStatusText(status: Int): String = when (status) {
+            BluetoothGatt.GATT_SUCCESS -> "GATT_SUCCESS"
+            GATT_CONN_TERMINATE_PEER_USER -> "PEER_USER_TERMINATE(0x13)"
+            0x08 -> "CONNECTION_TIMEOUT(0x08)"
+            0x3e -> "CONNECTION_FAILED_ESTABLISHMENT(0x3e)"
+            0x16 -> "LOCAL_HOST_TERMINATED(0x16)"
+            BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION -> "INSUFFICIENT_AUTHENTICATION(0x05)"
+            BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION -> "INSUFFICIENT_ENCRYPTION(0x0F)"
+            133 -> "GATT_ERROR(133)"
+            else -> "0x%02X".format(status)
+        }
 
         /**
          * Pure decision for an ANCS CCCD write result. Surfaces [DescriptorWriteOutcome.PairingFailed]

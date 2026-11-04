@@ -4,6 +4,7 @@ import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
 import com.shuangqiao.ancsdetector.bluetooth.ConnectionIntent
 import com.shuangqiao.ancsdetector.device.SavedDevice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StartupCoordinatorTest {
@@ -79,6 +80,17 @@ class StartupCoordinatorTest {
             StartupAction.RestoreAndConnect(saved),
             resolve(connectionState = AncsConnectionState.Failed("连接失败")),
         )
+    }
+
+    // H2 契约：ShowNeedsRepair 本身不带「清除记住设备」的副作用；
+    // 协调器只负责判定与返回，是否清存储由调用方（ViewModel）在用户明确操作时决定。
+    // 这里锁定：即使 bondedDevices 为空快照，返回值仍仅为 ShowNeedsRepair，
+    // 不新增任何"手工清除"类 action（防止未来回归成自动清空）。
+    @Test
+    fun `missing bonded device only reports repair action and never an auto clear`() {
+        val result = resolve(bondedDevices = emptyList())
+        assertTrue(result is StartupAction.ShowNeedsRepair)
+        assertEquals(saved, (result as StartupAction.ShowNeedsRepair).stale)
     }
 
     @Test
@@ -178,6 +190,15 @@ class StartupCoordinatorTest {
         assertEquals(
             DeviceSetupState.NeedsRepair(saved),
             DeviceSetupState.NeedsRepair(saved),
+        )
+    }
+
+    // --- 稳定性加固：LE 绑定在运行时被证明失效（PairingFailed）时，不误报已配置，引导重新配对 ---
+    @Test
+    fun `pairing failed connection state shows repair instead of restore`() {
+        assertEquals(
+            StartupAction.ShowNeedsRepair(saved),
+            resolve(connectionState = AncsConnectionState.PairingFailed),
         )
     }
 
