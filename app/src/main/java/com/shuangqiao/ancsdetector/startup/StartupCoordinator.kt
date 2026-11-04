@@ -74,6 +74,7 @@ class StartupCoordinator {
         AncsConnectionState.PermissionRequired,
         is AncsConnectionState.Failed,
         is AncsConnectionState.Disconnected,
+        AncsConnectionState.PairingFailed,
         -> false
     }
 }

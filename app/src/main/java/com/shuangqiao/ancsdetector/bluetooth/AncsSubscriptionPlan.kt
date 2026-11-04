@@ -15,6 +15,9 @@ class AncsSubscriptionPlan {
     val isComplete: Boolean
         get() = index >= orderedCharacteristics.size
 
+    /** True when the characteristic currently being subscribed is the last one in the plan. */
+    fun isCurrentLast(): Boolean = current() == orderedCharacteristics.last()
+
     fun current(): UUID? = orderedCharacteristics.getOrNull(index)
 
     fun advanceAfter(completedCharacteristic: UUID): UUID? {

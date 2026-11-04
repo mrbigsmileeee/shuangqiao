@@ -15,6 +15,18 @@ data class ConnectionControls(
     val disconnectVisible: Boolean,
 )
 
+/**
+ * 连接控制栏三个控件的可用状态（纯 UI 投影，不触发任何连接/配对动作）。
+ * - retryEnabled：「重新尝试」主按钮（未配置时为「设置 iPhone」，需重配时为「重新配对」）
+ * - disconnectEnabled：「断开连接」按钮
+ * - deviceSelectorEnabled：手机配对选择下拉
+ */
+data class ConnectionControlBar(
+    val retryEnabled: Boolean = false,
+    val disconnectEnabled: Boolean = false,
+    val deviceSelectorEnabled: Boolean = false,
+)
+
 object ConnectionUiPolicy {
     fun controls(
         setupState: DeviceSetupState,
@@ -40,37 +52,92 @@ object ConnectionUiPolicy {
         // disconnect / failure / reconnect-pause must ONLY offer "retry". Showing "re-pair" here
         // would let the user accidentally wipe the remembered device (see MainActivity re-pair path).
         // "Re-pair" is reserved for DeviceSetupState.NeedsRepair (system pairing lost).
+        // The main button label is always "retry" for a configured device; its enabled state is
+        // driven separately by ConnectionUiPolicy.controlBar() (control bar keeps the button
+        // visible but disabled while connecting / ready).
         AncsConnectionState.ReconnectPaused,
         is AncsConnectionState.Failed,
         is AncsConnectionState.Disconnected,
-        -> ConnectionControls(
-            primaryAction = ConnectionAction.RetryConnection,
-            secondaryAction = null,
-            disconnectVisible = false,
-        )
-
+        AncsConnectionState.Idle,
         AncsConnectionState.Connecting,
         AncsConnectionState.DiscoveringServices,
         AncsConnectionState.Subscribing,
         AncsConnectionState.Ready,
         AncsConnectionState.BluetoothOff,
         is AncsConnectionState.WaitingToRetry,
+        AncsConnectionState.PermissionRequired,
         -> ConnectionControls(
-            primaryAction = null,
-            secondaryAction = null,
-            disconnectVisible = true,
-        )
-
-        AncsConnectionState.PermissionRequired -> ConnectionControls(
             primaryAction = ConnectionAction.RetryConnection,
             secondaryAction = null,
-            disconnectVisible = false,
+            disconnectVisible = state is AncsConnectionState.Connecting ||
+                state is AncsConnectionState.DiscoveringServices ||
+                state is AncsConnectionState.Subscribing ||
+                state == AncsConnectionState.Ready ||
+                state == AncsConnectionState.BluetoothOff ||
+                state is AncsConnectionState.WaitingToRetry,
         )
 
-        AncsConnectionState.Idle -> ConnectionControls(
-            primaryAction = null,
+        AncsConnectionState.PairingFailed -> ConnectionControls(
+            primaryAction = ConnectionAction.RePair,
             secondaryAction = null,
             disconnectVisible = false,
         )
+    }
+
+    /**
+     * 连接控制栏可用性：
+     * - 未连接 / 连接失败 / 已断开 / 重连暂停：可重试、可切换设备、不可断开
+     * - 连接中 / 服务发现 / 订阅 / 自动重试等待：不可重试、不可切换设备、可断开
+     * - 已连接：不可重试、不可切换设备、可断开
+     * - 蓝牙关闭：全部暂不可用
+     * - 缺权限：可重试（点击引导授权），设备列表无法读取故不可切换
+     */
+    fun controlBar(
+        setupState: DeviceSetupState,
+        connectionState: AncsConnectionState,
+    ): ConnectionControlBar = when (setupState) {
+        DeviceSetupState.Unconfigured -> ConnectionControlBar(
+            retryEnabled = true,
+            disconnectEnabled = false,
+            deviceSelectorEnabled = true,
+        )
+
+        is DeviceSetupState.NeedsRepair -> ConnectionControlBar(
+            retryEnabled = true,
+            disconnectEnabled = false,
+            deviceSelectorEnabled = true,
+        )
+
+        is DeviceSetupState.Configured -> when (connectionState) {
+            AncsConnectionState.Idle,
+            AncsConnectionState.ReconnectPaused,
+            is AncsConnectionState.Failed,
+            is AncsConnectionState.Disconnected,
+            AncsConnectionState.PairingFailed,
+            -> ConnectionControlBar(
+                retryEnabled = true,
+                disconnectEnabled = false,
+                deviceSelectorEnabled = true,
+            )
+
+            AncsConnectionState.Connecting,
+            AncsConnectionState.DiscoveringServices,
+            AncsConnectionState.Subscribing,
+            is AncsConnectionState.WaitingToRetry,
+            AncsConnectionState.Ready,
+            -> ConnectionControlBar(
+                retryEnabled = false,
+                disconnectEnabled = true,
+                deviceSelectorEnabled = false,
+            )
+
+            AncsConnectionState.BluetoothOff -> ConnectionControlBar()
+
+            AncsConnectionState.PermissionRequired -> ConnectionControlBar(
+                retryEnabled = true,
+                disconnectEnabled = false,
+                deviceSelectorEnabled = false,
+            )
+        }
     }
 }

@@ -17,9 +17,24 @@ import com.shuangqiao.ancsdetector.ancs.AncsUuids
 import com.shuangqiao.ancsdetector.ancs.NotificationSourceEvent
 import com.shuangqiao.ancsdetector.ancs.NotificationSourceParser
 import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
+import com.shuangqiao.ancsdetector.selfcheck.ConnectionSelfCheck
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Result of deciding what to do after an ANCS CCCD descriptor write. Kept as a testable pure
+ * function ([classifyDescriptorWrite]) so the GATT callback only dispatches side effects.
+ */
+internal sealed class DescriptorWriteOutcome {
+    data object ContinueSubscribing : DescriptorWriteOutcome()
+    data object GenericFailure : DescriptorWriteOutcome()
+    data object PairingFailed : DescriptorWriteOutcome()
+    data object Ready : DescriptorWriteOutcome()
+}
+
+/** GATT_CONN_TERMINATE_PEER_USER — peer (the iPhone) terminated the link. */
+private const val GATT_CONN_TERMINATE_PEER_USER = 19
 
 @SuppressLint("MissingPermission")
 class AncsGattClient(context: Context) : AncsTransport {
@@ -39,6 +54,10 @@ class AncsGattClient(context: Context) : AncsTransport {
     private var dataSource: BluetoothGattCharacteristic? = null
     @Volatile
     private var controlPoint: BluetoothGattCharacteristic? = null
+
+    /** Set when the link reaches Ready; used to attribute a later peer-terminated disconnect. */
+    @Volatile
+    private var lastReadyTimeMillis: Long? = null
 
     /**
      * Pending Control Point write callback; only one write is in flight at a time. Accessed from the
@@ -74,6 +93,7 @@ class AncsGattClient(context: Context) : AncsTransport {
 
     fun connect(device: BluetoothDevice) {
         closeActiveGatt()
+        lastReadyTimeMillis = null
         transition(AncsConnectionState.Connecting)
         log("Connecting to selected paired device")
         activeGatt = device.connectGatt(
@@ -98,6 +118,13 @@ class AncsGattClient(context: Context) : AncsTransport {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (!isActive(gatt)) return
             if (status != BluetoothGatt.GATT_SUCCESS) {
+                // A peer-initiated termination (status 19) shortly after Ready is the iPhone
+                // dropping an unencrypted/non-bonded LE link. Surface it as a pairing failure
+                // instead of looping through the normal reconnect path.
+                if (isPeerTerminatedPairingFailure(status, lastReadyTimeMillis)) {
+                    pairingFailed(gatt, "Link terminated by iPhone (status $status) — LE bonding/encryption failed")
+                    return
+                }
                 fail(gatt, "GATT connection status $status")
                 return
             }
@@ -163,24 +190,37 @@ class AncsGattClient(context: Context) : AncsTransport {
             status: Int,
         ) {
             if (!isActive(gatt)) return
-            if (status != BluetoothGatt.GATT_SUCCESS) {
-                fail(gatt, "CCCD write status $status for ${descriptor.characteristic.uuid}")
-                return
-            }
 
-            val next = runCatching {
-                subscriptionPlan?.advanceAfter(descriptor.characteristic.uuid)
-            }.getOrElse {
-                fail(gatt, it.message ?: "Unexpected CCCD callback")
-                return
-            }
+            val subscriptionComplete = subscriptionPlan?.isCurrentLast() ?: true
+            when (classifyDescriptorWrite(status, subscriptionComplete, gatt.device.bondState)) {
+                DescriptorWriteOutcome.GenericFailure -> {
+                    fail(gatt, "CCCD write status $status for ${descriptor.characteristic.uuid}")
+                }
 
-            if (next == null) {
-                transition(AncsConnectionState.Ready)
-                fetcherHandler.post { attributeFetcher.setReady(true) }
-                log("ANCS subscriptions ready")
-            } else {
-                subscribeCurrent(gatt)
+                DescriptorWriteOutcome.PairingFailed -> {
+                    pairingFailed(
+                        gatt,
+                        "ANCS requires an encrypted LE link; bonding/encryption failed (CCCD status $status)",
+                    )
+                }
+
+                DescriptorWriteOutcome.ContinueSubscribing -> {
+                    runCatching { subscriptionPlan?.advanceAfter(descriptor.characteristic.uuid) }
+                        .onFailure { fail(gatt, it.message ?: "Unexpected CCCD callback"); return }
+                    subscribeCurrent(gatt)
+                }
+
+                DescriptorWriteOutcome.Ready -> {
+                    runCatching { subscriptionPlan?.advanceAfter(descriptor.characteristic.uuid) }
+                        .onFailure { fail(gatt, it.message ?: "Unexpected CCCD callback"); return }
+                    // Only declare Ready once the subscription is complete AND the device is actually
+                    // LE-bonded. Without a verified bond the iPhone will terminate the link and no
+                    // ANCS events ever arrive, so do not falsely report 已连接.
+                    lastReadyTimeMillis = System.currentTimeMillis()
+                    transition(AncsConnectionState.Ready)
+                    fetcherHandler.post { attributeFetcher.setReady(true) }
+                    log("ANCS subscriptions ready")
+                }
             }
         }
 
@@ -309,6 +349,12 @@ class AncsGattClient(context: Context) : AncsTransport {
         close(gatt)
     }
 
+    private fun pairingFailed(gatt: BluetoothGatt, message: String) {
+        transition(AncsConnectionState.PairingFailed)
+        log(message)
+        close(gatt)
+    }
+
     private fun close(gatt: BluetoothGatt) {
         if (activeGatt === gatt) activeGatt = null
         clearCharacteristics()
@@ -397,7 +443,41 @@ class AncsGattClient(context: Context) : AncsTransport {
         eventListener(AncsTransportEvent.Log(entry))
     }
 
-    private companion object {
+    companion object {
         const val MAX_LOG_ENTRIES = 200
+
+        /**
+         * Pure decision for an ANCS CCCD write result. Surfaces [DescriptorWriteOutcome.PairingFailed]
+         * when iOS rejects the write due to a missing encrypted LE link (status 5 / 15), or when the
+         * subscription completes but the device is not actually bonded. Tested directly in
+         * [AncsGattClientTest].
+         */
+        internal fun classifyDescriptorWrite(
+            status: Int,
+            subscriptionComplete: Boolean,
+            bondState: Int,
+        ): DescriptorWriteOutcome = when {
+            status != BluetoothGatt.GATT_SUCCESS -> when (status) {
+                BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION,
+                BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION,
+                -> DescriptorWriteOutcome.PairingFailed
+                else -> DescriptorWriteOutcome.GenericFailure
+            }
+
+            !subscriptionComplete -> DescriptorWriteOutcome.ContinueSubscribing
+            bondState == BluetoothDevice.BOND_BONDED -> DescriptorWriteOutcome.Ready
+            else -> DescriptorWriteOutcome.PairingFailed
+        }
+
+        /**
+         * A peer-initiated disconnect (GATT status 19) within
+         * [ConnectionSelfCheck.PEER_USER_WINDOW_MILLIS] of the last Ready is the iPhone dropping an
+         * unencrypted / non-bonded LE link — i.e. a pairing failure, not a transient dropout.
+         */
+        internal fun isPeerTerminatedPairingFailure(gattStatus: Int, lastReadyTimeMillis: Long?): Boolean {
+            if (gattStatus != GATT_CONN_TERMINATE_PEER_USER) return false
+            val ready = lastReadyTimeMillis ?: return false
+            return System.currentTimeMillis() - ready <= ConnectionSelfCheck.PEER_USER_WINDOW_MILLIS
+        }
     }
 }

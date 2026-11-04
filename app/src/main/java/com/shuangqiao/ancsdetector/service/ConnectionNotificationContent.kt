@@ -17,5 +17,6 @@ object ConnectionNotificationContent {
         AncsConnectionState.ReconnectPaused -> "连接遇到困难"
         is AncsConnectionState.Failed -> "连接失败"
         is AncsConnectionState.Disconnected -> "已断开"
+        AncsConnectionState.PairingFailed -> "配对失败，请重新配对"
     }
 }

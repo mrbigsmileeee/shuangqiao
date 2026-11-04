@@ -45,6 +45,15 @@ sealed interface AncsConnectionState {
         override val isTerminal: Boolean = true
     }
 
+    /**
+     * LE 配对 / 链路加密未能建立。ANCS 要求加密的 LE 链路；iPhone 会在未加密时短暂接受连接后掐断。
+     * 这是终态：不会自动退避重连，必须由用户去系统蓝牙重新配对后再连。
+     */
+    data object PairingFailed : AncsConnectionState {
+        override val label: String = "配对失败，请重新配对"
+        override val isTerminal: Boolean = true
+    }
+
     data class Failed(val message: String) : AncsConnectionState {
         override val label: String = "连接遇到困难"
         override val isTerminal: Boolean = true

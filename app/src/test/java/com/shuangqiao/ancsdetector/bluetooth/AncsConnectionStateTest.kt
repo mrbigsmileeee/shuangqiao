@@ -22,6 +22,14 @@ class AncsConnectionStateTest {
     }
 
     @Test
+    fun `pairing failure is a terminal state with a user-facing label`() {
+        val pairingFailed = AncsConnectionState.PairingFailed
+
+        assertTrue(pairingFailed.isTerminal)
+        assertEquals("配对失败，请重新配对", pairingFailed.label)
+    }
+
+    @Test
     fun `active and recoverable states use simple user-facing Chinese labels`() {
         val states = listOf(
             AncsConnectionState.Idle,

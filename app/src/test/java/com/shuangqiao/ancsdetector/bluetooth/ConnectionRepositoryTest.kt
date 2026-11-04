@@ -147,6 +147,17 @@ class ConnectionRepositoryTest {
     }
 
     @Test
+    fun `pairing failure is terminal and does not schedule a reconnect`() {
+        val fixture = connectedFixture()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.PairingFailed))
+
+        assertEquals(AncsConnectionState.PairingFailed, fixture.repository.state.value)
+        assertEquals(ConnectionIntent.Active(address), fixture.repository.intent.value)
+        assertEquals(0, fixture.scheduler.activeCount)
+        assertEquals(0, fixture.backoff.attempt)
+    }
+
+    @Test
     fun `raw notification events cross the transport boundary`() = runBlocking {
         val fixture = fixture()
         val expected = NotificationSourceEvent(0, 0x10, 4, 1, 22)
@@ -192,7 +203,7 @@ class ConnectionRepositoryTest {
     }
 
     @Test
-    fun `failure twenty three schedules retry and failure twenty four pauses reconnecting`() {
+    fun `failure twenty three schedules retry and failure twenty four enters low frequency probing`() {
         val fixture = connectedFixture()
 
         repeat(23) { index ->
@@ -211,7 +222,51 @@ class ConnectionRepositoryTest {
 
         assertEquals(AncsConnectionState.ReconnectPaused, fixture.repository.state.value)
         assertEquals(23, fixture.backoff.attempt)
+        // 暂停态不再是死胡同：低频探测已排入，设备回来即可自动恢复（间隔已从 5 分钟降到 30 秒）
+        assertEquals(1, fixture.scheduler.activeCount)
+        assertEquals(30_000L, fixture.scheduler.activeDelayMillis)
+    }
+
+    @Test
+    fun `paused probe automatically reconnects when device is back without user action`() {
+        val fixture = pausedFixture()
+        val callsBeforeProbe = fixture.transport.calls.size
+
+        fixture.scheduler.runActive()
+
+        assertEquals(AncsConnectionState.Connecting, fixture.repository.state.value)
+        assertEquals(callsBeforeProbe + 2, fixture.transport.calls.size)
+
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
+
+        assertEquals(AncsConnectionState.Ready, fixture.repository.state.value)
+        assertEquals(0, fixture.backoff.attempt)
         assertEquals(0, fixture.scheduler.activeCount)
+    }
+
+    @Test
+    fun `failed paused probe stays paused and schedules the next probe`() {
+        val fixture = pausedFixture()
+
+        fixture.scheduler.runActive()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("probe miss")))
+
+        assertEquals(AncsConnectionState.ReconnectPaused, fixture.repository.state.value)
+        assertEquals(1, fixture.scheduler.activeCount)
+        assertEquals(30_000L, fixture.scheduler.activeDelayMillis)
+    }
+
+    @Test
+    fun `paused probe never fires after explicit user disconnect`() {
+        val fixture = pausedFixture()
+        // 断开动作本身会 close 一次，这里只统计 connect 次数
+        val connectsBeforeDisconnect = fixture.transport.calls.count { it == "connect" }
+
+        fixture.repository.disconnectByUser()
+        fixture.scheduler.runAllIncludingCancelled()
+
+        assertEquals(AncsConnectionState.Disconnected("requested by user"), fixture.repository.state.value)
+        assertEquals(connectsBeforeDisconnect, fixture.transport.calls.count { it == "connect" })
     }
 
     @Test
