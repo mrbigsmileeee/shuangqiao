@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.shuangqiao.ancsdetector.test">
+
+    <!-- 让 instrumentation 跑在目标 App 进程内：这样测试设置的 app.injectedConnectionRepository
+         对「由系统创建的 AncsConnectionService」可见（否则跨进程不可见，隔离失效）。
+         tools:node=replace 覆盖 AGP 自动生成的 <instrumentation>。
+         IsoLaunchActivity 本身已移至 app/src/debug 源集（随目标 App 进程运行，同 UID），
+         故不再在测试 APK 里声明。 -->
+    <instrumentation
+        android:name="androidx.test.runner.AndroidJUnitRunner"
+        android:targetPackage="com.shuangqiao.ancsdetector"
+        android:process="com.shuangqiao.ancsdetector"
+        tools:node="replace" />
+</manifest>

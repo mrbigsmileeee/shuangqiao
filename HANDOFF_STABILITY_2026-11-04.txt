@@ -1,0 +1,150 @@
+================================================================================
+双桥 BLE 连接稳定性修复 — 移交验收清单 (Handoff & Acceptance Checklist)
+================================================================================
+日期        : 2026-11-04
+提交人      : WorkBuddy (team lead)
+验收人      : Codex (技术终核)
+分支        : codex/ancs-detector  (已含 f2944d0 / ab012b8)
+设备        : 魅族 21 Pro (481QFGED22FEL)  <->  Jason 的 iPhone (90:F9)
+状态        : 本轮为【对照实验】，不作为正式修复提交；修复已落工作树（未提交）。
+              A/B 隔离构建进行中：ab012b8 自身无法编译（依赖未跟踪的 selfcheck 等包 +
+              缺失字符串资源），故改以【工作树（= ab012b8 + 未跟踪 P1.3 WIP，唯一可编译基线）】
+              为共同基底，A 仅回退 BLE 补丁、B 保留 BLE 补丁，二者源差异经 diff 核验【仅
+              AncsGattClient.kt 一处（即本补丁）】，且同签名（debug.keystore sha256
+              206fafb7…）。详见第四节构建步骤与第五节结果回填。
+
+--------------------------------------------------------------------------------
+一、改动范围与目标 (Scope & Goal)
+--------------------------------------------------------------------------------
+目标：
+  消除「iPhone LE 链路每 30s–3min 无故掉线→重连」的残余抖动，使连接在无通知时
+  也能稳定保持（不再频繁 CONNECTION_TIMEOUT）。
+
+范围（严格受限）：
+  - 仅新增 LE 连接参数请求：gatt.requestConnectionPriority(CONNECTION_PRIORITY_HIGH)。
+  - 不改动配对 / 加密 / ANCS 订阅 / 通知复制 / 历史 / UI 等既有链路。
+  - 不触碰任何 P1.3 WIP 改动。
+
+根因（待实验验证的假说，非结论）：
+  - force-stop com.blackshark.ring 后，黑鲨进程消失、40:07 风暴消失，但链路仍抖。
+    => 仅说明戒指 App 不是断连的【唯一】原因（属贡献因素），不能据此断定根因。
+  - 断因按各自 HCI 事件【分别统计】：CONNECTION_TIMEOUT(0x08) / CONNECTION_FAILED_ESTABLISHMENT(0x3e)，
+    整条 LE ACL 掉线→自动重连→重新加密成功（dumpsys 显示 is_encrypted:T）。
+  - 绑定与加密全程健康；6 个 GATT client 随同一条 ACL 同步掉线 = 链路层保活问题。
+  - 假说：App 从未请求 LE 连接参数，idle 链路【可能】被 iPhone 侧监督超时掐断。
+    【未经证实】不得写成「iPhone 因 App 未请求 HIGH 而主动掐断」。
+
+--------------------------------------------------------------------------------
+二、涉及文件 / 模块清单 (Files / Modules)
+--------------------------------------------------------------------------------
+[改动] app/src/main/java/com/shuangqiao/ancsdetector/bluetooth/AncsGattClient.kt
+       - 唯一改动文件，+15 行（2 处插入），当前为未提交的工作树修改。
+[未改动] AncsConnectionState.kt / ConnectionRepository.kt / 订阅 / 通知 / 历史 / UI
+[未改动] P1.3 WIP（保持原样，本任务不混入）
+
+--------------------------------------------------------------------------------
+三、关键实现与设计说明 (Implementation & Design)
+--------------------------------------------------------------------------------
+插入点 1 —— onConnectionStateChange 中 BluetoothProfile.STATE_CONNECTED 分支，
+           紧跟 gatt.discoverServices() 之后（约 139-149 行）：
+  +                    val priOk = runCatching {
+  +                        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+  +                    }.getOrDefault(false)
+  +                    log("Requested CONNECTION_PRIORITY_HIGH on connect: $priOk")
+
+插入点 2 —— onDescriptorWrite 中 DescriptorWriteOutcome.Ready 分支，
+           紧跟 transition(AncsConnectionState.Ready) 之后（约 231-240 行）：
+  +                    val priOk = runCatching {
+  +                        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+  +                    }.getOrDefault(false)
+  +                    log("Requested CONNECTION_PRIORITY_HIGH after Ready: priOk=$priOk")
+
+设计要点：
+  1. CONNECTION_PRIORITY_HIGH 让 Android 侧（central）请求更短连接间隔 / 更低
+     slave latency。假说：可使链路层监督在 idle 时保持活跃，可能减少 iPhone 侧超时掐断。
+     （Android 文档将 HIGH 定位为大量数据快速传输时使用，并建议传输后恢复 BALANCED；
+      持续空闲使用的收益与耗电需另行实测，本实验仅作对照，不默认保留。）
+  2. 在 Ready 后「再请求一次」：peripheral(iPhone) 可能在 bonding 期间覆盖初始
+     参数；订阅完成、加密通道已建立时重申更有效。
+  3. 用 runCatching 包裹：旧设备 API 可能返回 false / 抛异常，不影响主流程。
+  4. 仅打状态日志，绝不打印任何验证码 / 通知正文（遵守隐私底线 ②③）。
+
+--------------------------------------------------------------------------------
+四、运行方式与验证步骤 (Build & Verify)
+--------------------------------------------------------------------------------
+构建（A/B 隔离对照实验；因 ab012b8 自身无法编译，改用工作树为共同基底）：
+  关键事实：ab012b8 提交本身不可编译——
+    ① MainActivity.kt:195 引用 R.string.connection_state，但其 strings.xml 无此条目；
+    ② AncsGattClient.kt:20 引用未跟踪的 com.shuangqiao.ancsdetector.selfcheck.* 包
+      （selfcheck/ 仅存在于工作树，未 git add）。
+  故无法从 ab012b8 干净检出后 assembleDebug；唯一可编译状态是【工作树】
+  （= ab012b8 + 未跟踪 P1.3 WIP）。本实验以此工作树为 A/B 共同基底：
+
+  1) 从工作树整体复制文件（排除 .git/build/work/.workbuddy/outputs）到独立副本：
+       A = shuangqiao_exp/A   （基线，已回退 AncsGattClient.kt 至 ab012b8 = 无 BLE 补丁）
+       B = shuangqiao_exp/B   （仅保留本 BLE 补丁）
+  2) 两副本均放入同一 debug.keystore（work/env/.android/debug.keystore，
+     sha256 206fafb7ea497cd5325f6f1efd9e0f1168acaecd6915b2a665b51055312f4c63）
+     → A/B 同签名，可互覆盖安装、差异仅来自 BLE 补丁。
+  3) diff -r A B 已核验：除 AncsGattClient.kt 外无任何源差异（即本补丁隔离干净）。
+  4) 分别构建（PowerShell 先 Set-ExecutionPolicy Bypass，再跑 build_test.ps1 -W <副本>，
+     内部执行 :app:assembleDebug :app:testDebugUnitTest，输出 APK_SHA256 / GRADLE_EXIT）：
+       powershell -ExecutionPolicy Bypass -File I:/WorkBuddy/logs/build_test.ps1 -W <A>
+       powershell -ExecutionPolicy Bypass -File I:/WorkBuddy/logs/build_test.ps1 -W <B>
+  5) 取两 APK 的 SHA-256 与单测结果回填本清单（见第五节）。
+
+  注：本机无法直接真机验证（需用户在场 + 受控静置环境），真机 A→B→A 对照标「待验」。
+
+真机验证（魅族 481QFGED22FEL <-> Jason 的 iPhone 90:F9）：
+  1) adb -s 481QFGED22FEL logcat -d | grep -i "CONNECTION_PRIORITY_HIGH"
+     → 应出现 "Requested ... after connect" 与 "Requested ... after Ready"（证明请求已发出）。
+  2) adb -s 481QFGED22FEL shell dumpsys bluetooth_manager | grep -i "90:f9"
+     → Connected 后持续 is_encrypted:T，且不再每 30s–3min 出现
+       Disconnected ... reason:CONNECTION_TIMEOUT(0x08) / CONNECTION_FAILED_ESTABLISHMENT(0x3e)。
+  3) 静置 ≥5 分钟（越长越好）确认链路不抖；期间发一条验证码短信/微信，确认仍自动
+     复制到剪贴板、通知栏文案正确。
+  4) adb -s 481QFGED22FEL shell dumpsys notification | grep -A12 "id=1001"
+     → 通知栏稳定显示「已连接」，而非「正在连接」/ 空。
+
+--------------------------------------------------------------------------------
+五、测试结果与已知限制 / 待办 (Results, Limitations, TODO)
+--------------------------------------------------------------------------------
+静态核查：
+  - 改动为最小、成熟的平台 API 调用，无新增分支逻辑风险。
+  - 不影响 f2944d0 / ab012b8 已有测试与既有行为。
+
+隔离构建结果（本机实测，已完成）：
+  - A/B 均 BUILD SUCCESSFUL，assembleDebug + testDebugUnitTest 全过（各 381 用例、
+    0 失败 / 0 错误），同签名（debug.keystore sha256 206fafb7…）。
+    A（基线，无 BLE 补丁） APK_SHA256 = d4d851f4320e3a92ed98290f645efd2c07b5fecd793c4da8e985a96ff350b48c
+    B（含 BLE 补丁）       APK_SHA256 = d22e14176089bbb957e870234abab6159beffd6b6bd644dceb5d4319107288b8
+    （A≠B 符合预期：两 APK 仅因 BLE 补丁不同而哈希不同；源差异仅 AncsGattClient.kt。）
+  - 构建命令：powershell -ExecutionPolicy Bypass -File I:/WorkBuddy/logs/build_test.ps1 -W <A|B>
+  - 注意：A/B 若并行构建会因内存/kotlin daemon 争用偶发 "Kotlin daemon lost" 崩溃
+    （本机首轮并行跑 A 即因此失败），须【串行】构建。已按串行重跑通过。
+
+真机运行验证：
+  - 未执行（待验）。需用户在场 + 受控静置环境，按第四节步骤做 A→B→A 每轮≥30min 对照；
+    5min 无掉线仅算冒烟通过。本机无真机在手，明确标【待验】。
+
+已知限制：
+  - 黑鲨戒指 App 仍建议保持停用：它是贡献因素，即便本次修复生效，其风暴仍会加剧抖动。
+  - 若仅 requestConnectionPriority(HIGH) 仍压不住抖动，下一杠杆：
+    connectGatt 的 autoConnect 由 false→true，让协议栈托管后台重连（改动较大，先讨论）。
+  - 「彻底稳定」严格判定仍需数小时静置 + 黑鲨停用观察。
+
+待办（Codex 验收后）：
+  - 提交本修复并反馈 commit hash。
+  - WorkBuddy 独立复核：重跑测试 + 数 Gradle XML 用例 + 记日志。
+
+--------------------------------------------------------------------------------
+六、验收勾选 (Codex 逐项确认)
+--------------------------------------------------------------------------------
+[ ] 改动仅限 AncsGattClient.kt 两处，+15 行，无越界 / 无触碰 P1.3
+[ ] 干净基线构建通过（assembleDebug 成功，build-i.ps1 -Task build 无错）
+[ ] 装包后 logcat 出现两处 CONNECTION_PRIORITY_HIGH 日志
+[ ] 静置 5min+ 链路不再出现 0x08 / 0x3e 抖动
+[ ] 验证码端到端仍自动复制正常、通知栏稳定「已连接」
+[ ] 提交并反馈 commit hash 给 WorkBuddy
+
+================================================================================

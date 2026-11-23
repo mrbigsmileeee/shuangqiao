@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 手机竖屏默认值：与抽出前布局中的硬编码数值完全一致，保证手机端像素级不变。 -->
+<resources>
+    <!-- 内容区限宽：手机端等同“不限”，仅 layout-sw600dp 的 activity_main 会引用。 -->
+    <dimen name="content_max_width">10000dp</dimen>
+
+    <!-- 顶部标题栏 -->
+    <dimen name="app_bar_min_height">72dp</dimen>
+    <dimen name="app_bar_padding_start">20dp</dimen>
+    <dimen name="app_bar_padding_end">12dp</dimen>
+    <dimen name="app_bar_padding_vertical">8dp</dimen>
+
+    <!-- 历史列表 -->
+    <dimen name="content_horizontal_padding">20dp</dimen>
+    <dimen name="content_padding_bottom">24dp</dimen>
+    <dimen name="history_item_spacing">10dp</dimen>
+
+    <!-- 引导页 -->
+    <dimen name="onboarding_padding">24dp</dimen>
+    <dimen name="onboarding_primary_margin_top">24dp</dimen>
+
+    <!-- 首页 header -->
+    <dimen name="home_header_padding_top">12dp</dimen>
+    <dimen name="home_header_padding_bottom">10dp</dimen>
+    <dimen name="home_status_card_min_height">208dp</dimen>
+    <dimen name="home_latest_otp_min_height">192dp</dimen>
+    <dimen name="home_card_padding">20dp</dimen>
+    <dimen name="home_card_spacing">16dp</dimen>
+    <dimen name="home_history_section_margin_top">20dp</dimen>
+    <dimen name="home_empty_padding">24dp</dimen>
+</resources>

@@ -15,3 +15,9 @@ outputs/
 bridge/
 .superpowers/sdd/
 *.iml
+
+# 公开仓库 hygiene：本地内部数据与崩溃/编译日志不进版本库
+.workbuddy/
+.kotlin/
+*.log
+*.hprof

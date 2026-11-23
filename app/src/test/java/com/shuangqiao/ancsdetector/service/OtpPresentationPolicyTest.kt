@@ -1,5 +1,6 @@
 package com.shuangqiao.ancsdetector.service
 
+import com.shuangqiao.ancsdetector.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +14,8 @@ class OtpPresentationPolicyTest {
     }
 
     @Test
-    fun `uses the automatic copy confirmation text`() {
-        assertEquals("验证码已自动复制", OtpPresentationPolicy.notificationText())
+    fun `notification text reflects automatic copy setting`() {
+        assertEquals(R.string.otp_notification_auto_copied, OtpPresentationPolicy.notificationTextRes(true))
+        assertEquals(R.string.otp_notification_manual_copy, OtpPresentationPolicy.notificationTextRes(false))
     }
 }

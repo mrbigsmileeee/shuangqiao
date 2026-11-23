@@ -1,6 +1,7 @@
 package com.shuangqiao.ancsdetector.bluetooth
 
 import com.shuangqiao.ancsdetector.ancs.NotificationSourceEvent
+import com.shuangqiao.ancsdetector.device.ConnectionIntentStore
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -31,12 +32,77 @@ class ConnectionRepositoryTest {
     }
 
     @Test
+    fun `disconnectByUser persists paused intent so restarts stay quiet`() {
+        val store = FakeIntentStore()
+        val fixture = fixture(intentStore = store)
+
+        fixture.repository.prepareConnection(address)
+        fixture.repository.disconnectByUser()
+
+        assertTrue(store.paused)
+    }
+
+    @Test
+    fun `prepareConnection clears paused intent on explicit user action`() {
+        val store = FakeIntentStore().apply { paused = true }
+        val fixture = fixture(intentStore = store)
+
+        fixture.repository.prepareConnection(address)
+
+        assertFalse(store.paused)
+    }
+
+    @Test
+    fun `shouldAutoConnect reflects persisted paused intent across restart`() {
+        // 缺口②回归：进程重启后内存态为 Idle，持久化 paused=true 必须仍阻止自动连接。
+        val pausedStore = FakeIntentStore().apply { paused = true }
+        assertFalse(fixture(intentStore = pausedStore).repository.shouldAutoConnect())
+
+        val wantedStore = FakeIntentStore().apply { wanted = false; paused = false }
+        assertFalse(fixture(intentStore = wantedStore).repository.shouldAutoConnect())
+
+        val okStore = FakeIntentStore().apply { wanted = true; paused = false }
+        assertTrue(fixture(intentStore = okStore).repository.shouldAutoConnect())
+    }
+
+    @Test
+    fun `shouldAutoConnect defaults to true without a persisted store`() {
+        // 纯内存场景（intentStore=null）：保持既有行为，允许自动连接。
+        assertTrue(fixture().repository.shouldAutoConnect())
+    }
+
+    @Test
+    fun `service restore only prepares idle repository and does not clear pause intent`() {
+        val store = FakeIntentStore()
+        val fixture = fixture(intentStore = store)
+        assertTrue(fixture.repository.restoreRememberedConnection(address))
+        fixture.repository.beginConnection()
+        assertEquals(listOf("close", "connect"), fixture.transport.calls)
+        assertFalse(fixture.repository.restoreRememberedConnection(address))
+        fixture.repository.beginConnection()
+        assertEquals(listOf("close", "connect"), fixture.transport.calls)
+        assertFalse(store.paused)
+    }
+
+    @Test
+    fun `service restore respects paused or unwanted intent and missing address`() {
+        val paused = FakeIntentStore().apply { this.paused = true }
+        val pausedFixture = fixture(intentStore = paused)
+        assertFalse(pausedFixture.repository.restoreRememberedConnection(address))
+        pausedFixture.repository.beginConnection()
+        assertTrue(paused.paused)
+        assertTrue(pausedFixture.transport.calls.isEmpty())
+        val unwanted = FakeIntentStore().apply { wanted = false }
+        assertFalse(fixture(intentStore = unwanted).repository.restoreRememberedConnection(address))
+        assertFalse(fixture().repository.restoreRememberedConnection(""))
+    }
+    @Test
     fun `ready marks intent active and resets retry attempts`() {
         val fixture = fixture()
         fixture.repository.prepareConnection(address)
         fixture.repository.beginConnection()
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("first")))
-        assertEquals(1, fixture.backoff.attempt)
+        assertEquals(0, fixture.backoff.attempt)
 
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
 
@@ -53,10 +119,10 @@ class ConnectionRepositoryTest {
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Disconnected("remote")))
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Disconnected("remote again")))
 
-        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000), fixture.repository.state.value)
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000), fixture.repository.state.value)
         assertEquals(ConnectionIntent.Active(address), fixture.repository.intent.value)
         assertEquals(1, fixture.scheduler.activeCount)
-        assertEquals(1, fixture.backoff.attempt)
+        assertEquals(0, fixture.backoff.attempt)
 
         fixture.scheduler.runActive()
 
@@ -89,7 +155,7 @@ class ConnectionRepositoryTest {
         assertEquals(AncsConnectionState.BluetoothOff, fixture.repository.state.value)
         assertEquals(ConnectionIntent.Active(address), fixture.repository.intent.value)
         assertEquals(0, fixture.scheduler.activeCount)
-        assertEquals(1, fixture.backoff.attempt)
+        assertEquals(0, fixture.backoff.attempt)
     }
 
     @Test
@@ -141,9 +207,35 @@ class ConnectionRepositoryTest {
         fixture.repository.beginConnection()
         fixture.transport.emit(AncsTransportEvent.Log(AncsLogEntry(1L, "Connecting to $address")))
 
-        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000), fixture.repository.state.value)
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000), fixture.repository.state.value)
         assertTrue(fixture.repository.logs.value.isNotEmpty())
         assertFalse(fixture.repository.logs.value.any { it.message.contains(address) })
+    }
+
+    @Test
+    fun `missing paired target stops direct reconnect without forgetting the target`() {
+        val f = connectedFixture()
+        f.transport.connectResult = Result.failure(PairedDeviceUnavailableException())
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Disconnected("remote closed")))
+        f.scheduler.runActive()
+
+        assertEquals(AncsConnectionState.PairingFailed, f.repository.state.value)
+        assertEquals(ConnectionIntent.Connecting(address), f.repository.intent.value)
+        assertEquals(0, f.scheduler.activeCount)
+    }
+
+    @Test
+    fun `missing paired target stops system wait without starting a direct fallback`() {
+        val f = pausedFixture()
+        val directCalls = f.transport.calls.count { it == "connect" }
+        f.transport.systemWaitSupported = true
+        f.transport.systemWaitResult = Result.failure(PairedDeviceUnavailableException())
+        f.scheduler.runActive()
+
+        assertEquals(1, f.transport.calls.count { it == "system-wait" })
+        assertEquals(directCalls, f.transport.calls.count { it == "connect" })
+        assertEquals(AncsConnectionState.PairingFailed, f.repository.state.value)
+        assertEquals(0, f.scheduler.activeCount)
     }
 
     @Test
@@ -213,15 +305,15 @@ class ConnectionRepositoryTest {
             if (index < 22) fixture.scheduler.runActive()
         }
 
-        assertEquals(AncsConnectionState.WaitingToRetry(23, 60_000L), fixture.repository.state.value)
-        assertEquals(23, fixture.backoff.attempt)
+        assertEquals(AncsConnectionState.WaitingToRetry(13, 60_000L), fixture.repository.state.value)
+        assertEquals(13, fixture.backoff.attempt)
         assertEquals(1, fixture.scheduler.activeCount)
 
         fixture.scheduler.runActive()
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("failure 24")))
 
         assertEquals(AncsConnectionState.ReconnectPaused, fixture.repository.state.value)
-        assertEquals(23, fixture.backoff.attempt)
+        assertEquals(13, fixture.backoff.attempt)
         // 暂停态不再是死胡同：低频探测已排入，设备回来即可自动恢复（间隔已从 5 分钟降到 30 秒）
         assertEquals(1, fixture.scheduler.activeCount)
         assertEquals(30_000L, fixture.scheduler.activeDelayMillis)
@@ -277,8 +369,8 @@ class ConnectionRepositoryTest {
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new cycle")))
 
-        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000L), fixture.repository.state.value)
-        assertEquals(1, fixture.backoff.attempt)
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000L), fixture.repository.state.value)
+        assertEquals(0, fixture.backoff.attempt)
         assertEquals(1, fixture.scheduler.activeCount)
     }
 
@@ -291,11 +383,13 @@ class ConnectionRepositoryTest {
 
         assertEquals(AncsConnectionState.Connecting, fixture.repository.state.value)
         assertEquals(0, fixture.backoff.attempt)
-        assertEquals(0, fixture.scheduler.activeCount)
+        // 直连一开始就有握手看门狗在看守，成功后才会空闲；这里唯一在跑的定时器就是它。
+        assertEquals(1, fixture.scheduler.activeCount)
+        assertEquals(15_000L, fixture.scheduler.activeDelayMillis)
         assertEquals(callsBeforeRetry + 2, fixture.transport.calls.size)
 
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new cycle")))
-        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000L), fixture.repository.state.value)
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000L), fixture.repository.state.value)
     }
 
     @Test
@@ -312,8 +406,58 @@ class ConnectionRepositoryTest {
         fixture.scheduler.runActive()
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new cycle")))
 
-        assertEquals(AncsConnectionState.WaitingToRetry(1, 1_000L), fixture.repository.state.value)
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000L), fixture.repository.state.value)
+        assertEquals(0, fixture.backoff.attempt)
+    }
+
+    @Test
+    fun `first retries after disconnect use the two second fast window`() {
+        // 物理断连后回来要尽快恢复：前若干次重试固定在 2 秒，而不是直接进入 4/8/16 秒退避。
+        val fixture = connectedFixture()
+
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("out of range")))
+
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000L), fixture.repository.state.value)
+        assertEquals(2_000L, fixture.scheduler.activeDelayMillis)
+
+        fixture.scheduler.runActive()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("still away")))
+
+        assertEquals(AncsConnectionState.WaitingToRetry(2, 2_000L), fixture.repository.state.value)
+        // 快速窗口内不推进退避档位，回到常规退避时仍从 1 秒档开始。
+        assertEquals(0, fixture.backoff.attempt)
+    }
+
+    @Test
+    fun `fast window ends and falls back to the normal backoff after the quota`() {
+        val fixture = connectedFixture()
+
+        repeat(FastReconnectPolicy.FAST_RETRY_ATTEMPTS) { index ->
+            fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("miss ${index + 1}")))
+            if (index < FastReconnectPolicy.FAST_RETRY_ATTEMPTS - 1) fixture.scheduler.runActive()
+        }
+
+        // 快速窗口用尽后，下一次失败进入常规退避（1 秒档）。
+        fixture.scheduler.runActive()
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("after window")))
+
         assertEquals(1, fixture.backoff.attempt)
+        assertEquals(1_000L, fixture.scheduler.activeDelayMillis)
+    }
+
+    @Test
+    fun `successful reconnect resets the fast window for the next disconnect`() {
+        val fixture = connectedFixture()
+
+        repeat(3) { index ->
+            fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("miss ${index + 1}")))
+            fixture.scheduler.runActive()
+        }
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
+        fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("new disconnect")))
+
+        // 新断连应重新获得完整快速窗口，而不是残留上一次的用量。
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000L), fixture.repository.state.value)
     }
 
     @Test
@@ -328,6 +472,135 @@ class ConnectionRepositoryTest {
         assertEquals(0, fixture.backoff.attempt)
         assertEquals(0, fixture.scheduler.activeCount)
         assertEquals(ConnectionIntent.DisconnectedByUser, fixture.repository.intent.value)
+    }
+
+    @Test
+    fun `after repeated failures system wait keeps one pending connection and recovers`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        val directCalls = f.transport.calls.count { it == "connect" }
+        f.scheduler.runActive()
+        assertEquals(1, f.transport.calls.count { it == "system-wait" })
+        assertEquals(directCalls, f.transport.calls.count { it == "connect" })
+        assertEquals(AncsConnectionState.Connecting, f.repository.state.value)
+        assertEquals(1, f.scheduler.activeCount)
+        assertEquals(300_000L, f.scheduler.activeDelayMillis)
+        f.repository.beginConnection()
+        assertEquals(1, f.transport.calls.count { it == "system-wait" })
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
+        assertEquals(AncsConnectionState.Ready, f.repository.state.value)
+        assertEquals(0, f.scheduler.activeCount)
+    }
+
+    @Test
+    fun `explicit disconnect cancels system wait and rejects late ready`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        f.scheduler.runActive()
+        f.repository.disconnectByUser()
+        val afterDisconnect = f.transport.calls.toList()
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
+        assertEquals(ConnectionIntent.DisconnectedByUser, f.repository.intent.value)
+        assertTrue(f.repository.state.value is AncsConnectionState.Disconnected)
+        assertEquals(afterDisconnect, f.transport.calls)
+        assertEquals(0, f.scheduler.activeCount)
+    }
+
+    @Test
+    fun `failed system wait is rate limited before another attempt`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        f.scheduler.runActive()
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("wait failed")))
+        assertEquals(AncsConnectionState.ReconnectPaused, f.repository.state.value)
+        assertEquals(1, f.scheduler.activeCount)
+        assertEquals(30_000L, f.scheduler.activeDelayMillis)
+        assertEquals(1, f.transport.calls.count { it == "system-wait" })
+        f.scheduler.runActive()
+        assertEquals(2, f.transport.calls.count { it == "system-wait" })
+    }
+
+    @Test
+    fun `unresponsive system wait is closed before bounded direct fallback`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        f.scheduler.runActive()
+        assertEquals(300_000L, f.scheduler.activeDelayMillis)
+        val before = f.transport.calls.toList()
+        f.scheduler.runActive()
+        assertEquals(before + listOf("close", "connect"), f.transport.calls)
+        assertEquals(AncsConnectionState.Connecting, f.repository.state.value)
+    }
+    @Test
+    fun `manual retry cancels system wait before direct connection`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        f.scheduler.runActive()
+        assertEquals(1, f.scheduler.activeCount)
+        val before = f.transport.calls.toList()
+        f.repository.retryNow()
+        assertEquals(before + listOf("close", "connect"), f.transport.calls)
+        // 系统等待已被取消；此刻唯一在看守的是本次直连的握手看门狗。
+        assertEquals(1, f.scheduler.activeCount)
+        assertEquals(15_000L, f.scheduler.activeDelayMillis)
+        assertEquals(AncsConnectionState.Connecting, f.repository.state.value)
+    }
+    @Test
+    fun `late cancelled watchdog cannot erase a newer retry handle`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        f.scheduler.runActive() // system wait and watchdog
+        f.repository.retryNow() // cancels old watchdog, starts direct connection
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Failed("direct failed")))
+        assertEquals(1, f.scheduler.activeCount)
+        f.scheduler.forceRunCancelled() // simulate a cancellation race
+        f.repository.disconnectByUser()
+        assertEquals(0, f.scheduler.activeCount)
+        val afterDisconnect = f.transport.calls.toList()
+        f.scheduler.runActive()
+        assertEquals(afterDisconnect, f.transport.calls)
+    }
+    @Test
+    fun `bluetooth off closes pending system wait and rejects late ready`() {
+        val f = pausedFixture()
+        f.transport.systemWaitSupported = true
+        f.scheduler.runActive()
+        f.repository.onBluetoothPowerStateChanged(BluetoothPowerState.Off)
+        val afterOff = f.transport.calls.toList()
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
+        assertEquals(AncsConnectionState.BluetoothOff, f.repository.state.value)
+        assertEquals(afterOff, f.transport.calls)
+        assertEquals(0, f.scheduler.activeCount)
+    }
+
+    @Test
+    fun `empty bond list keeps retrying instead of entering pairing failed`() {
+        val fixture = fixture()
+        fixture.transport.connectResult = Result.failure(
+            IllegalStateException("Bonded device list temporarily empty; treat as unreadable")
+        )
+        fixture.repository.prepareConnection(address)
+
+        fixture.repository.beginConnection()
+
+        assertTrue(fixture.repository.state.value != AncsConnectionState.PairingFailed)
+        assertEquals(AncsConnectionState.WaitingToRetry(1, 2_000), fixture.repository.state.value)
+        assertEquals(1, fixture.scheduler.activeCount)
+    }
+
+    @Test
+    fun `pairing failed state can be resumed by an automatic beginConnection`() {
+        val f = connectedFixture()
+        f.transport.connectResult = Result.failure(PairedDeviceUnavailableException())
+        f.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Disconnected("remote closed")))
+        f.scheduler.runActive()
+        assertEquals(AncsConnectionState.PairingFailed, f.repository.state.value)
+        val connectsBeforeResume = f.transport.calls.count { it == "connect" }
+
+        f.transport.connectResult = Result.success(Unit)
+        f.repository.beginConnection(userInitiated = false)
+
+        assertEquals(connectsBeforeResume + 1, f.transport.calls.count { it == "connect" })
     }
 
     private fun fixtureAtTwentyThirdScheduledFailure(): Fixture = connectedFixture().also { fixture ->
@@ -350,16 +623,27 @@ class ConnectionRepositoryTest {
         fixture.transport.emit(AncsTransportEvent.StateChanged(AncsConnectionState.Ready))
     }
 
-    private fun fixture(): Fixture {
+    private fun fixture(intentStore: ConnectionIntentStore? = null): Fixture {
         val transport = FakeTransport()
         val scheduler = FakeRetryScheduler()
         val backoff = ReconnectBackoff(random = { 0.0 })
         return Fixture(
-            repository = ConnectionRepository(transport, backoff, scheduler),
+            repository = ConnectionRepository(transport, backoff, scheduler, intentStore = intentStore),
             transport = transport,
             scheduler = scheduler,
             backoff = backoff,
         )
+    }
+
+    private class FakeIntentStore : ConnectionIntentStore {
+        var wanted = true
+        var paused = false
+
+        override fun isAutoConnectWanted(): Boolean = wanted
+        override fun isPausedByUser(): Boolean = paused
+        override fun setPausedByUser(paused: Boolean) {
+            this.paused = paused
+        }
     }
 
     private data class Fixture(
@@ -374,6 +658,8 @@ class ConnectionRepositoryTest {
         val calls = mutableListOf<String>()
         var lastConnectedAddress: String? = null
         var connectResult: Result<Unit> = Result.success(Unit)
+        var systemWaitSupported = false
+        var systemWaitResult: Result<Boolean> = Result.success(true)
 
         override fun setEventListener(listener: (AncsTransportEvent) -> Unit) {
             this.listener = listener
@@ -385,6 +671,12 @@ class ConnectionRepositoryTest {
             return connectResult
         }
 
+        override fun connectWhenAvailable(deviceAddress: String): Result<Boolean> {
+            if (!systemWaitSupported) return Result.success(false)
+            calls += "system-wait"
+            lastConnectedAddress = deviceAddress
+            return systemWaitResult
+        }
         override fun close() {
             calls += "close"
         }
@@ -417,6 +709,10 @@ class ConnectionRepositoryTest {
             tasks.toList().forEach(Task::run)
         }
 
+        fun forceRunCancelled() {
+            tasks.filter { it.cancelled && !it.ran }.forEach(Task::forceRun)
+        }
+
         private class Task(
             val delayMillis: Long,
             private val action: () -> Unit,
@@ -426,6 +722,13 @@ class ConnectionRepositoryTest {
 
             fun run() {
                 if (!cancelled && !ran) {
+                    ran = true
+                    action()
+                }
+            }
+
+            fun forceRun() {
+                if (!ran) {
                     ran = true
                     action()
                 }

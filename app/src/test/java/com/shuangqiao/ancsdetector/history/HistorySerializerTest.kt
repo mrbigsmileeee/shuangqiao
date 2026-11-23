@@ -2,6 +2,7 @@ package com.shuangqiao.ancsdetector.history
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,11 +44,26 @@ class HistorySerializerTest {
     @Test
     fun `unknown kind byte falls back to message`() {
         val encoded = HistorySerializer.encode(listOf(record(id = "one", otp = "246813", kind = HistoryKind.OTP)))
-        encoded[encoded.lastIndex] = 99.toByte()
+        // The pinned flag is now the final byte; the kind byte is immediately before it.
+        encoded[encoded.lastIndex - 1] = 99.toByte()
 
         val decoded = HistorySerializer.decode(encoded)
 
         assertEquals(HistoryKind.MESSAGE, decoded.single().kind)
+    }
+
+    @Test
+    fun `legacy version one payload decodes with pinned defaulting to false`() {
+        // An older build wrote history without a pinned flag (VERSION = 1). The decoder must still
+        // load it instead of rejecting it, defaulting pinned to false (rework: pin persistence v2).
+        val v2 = HistorySerializer.encode(listOf(record(id = "one", otp = "246813", kind = HistoryKind.OTP)))
+        val v1 = v2.copyOf(v2.size - 1).also { it[4] = 1 }
+
+        val decoded = HistorySerializer.decode(v1)
+
+        assertEquals(1, decoded.size)
+        assertEquals("one", decoded.single().id)
+        assertFalse(decoded.single().pinned)
     }
 
     private fun record(

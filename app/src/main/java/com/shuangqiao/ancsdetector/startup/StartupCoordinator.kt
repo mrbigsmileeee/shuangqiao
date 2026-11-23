@@ -32,7 +32,11 @@ class StartupCoordinator {
         isBluetoothEnabled: Boolean,
         connectionIntent: ConnectionIntent,
         connectionState: AncsConnectionState,
+        /** 持久化「用户是否主动断开过」；为 true 时不自动连接（跨进程/重启也有效）。 */
+        pausedByUser: Boolean = false,
     ): StartupAction {
+        // 用户主动断开过：保持暂停，只有用户再次主动连接才恢复（与 Q1 决策一致）。
+        if (pausedByUser) return StartupAction.NoOp
         if (connectionIntent.blocksAutomaticConnection() || connectionState.isConnectionInProgress()) {
             return StartupAction.NoOp
         }
@@ -81,6 +85,7 @@ class StartupCoordinator {
         is AncsConnectionState.Failed,
         is AncsConnectionState.Disconnected,
         AncsConnectionState.PairingFailed,
+        AncsConnectionState.PairingNeedsVerification,
         -> false
     }
 }

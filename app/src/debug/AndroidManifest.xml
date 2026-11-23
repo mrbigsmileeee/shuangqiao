@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 隔离测试专用前台 Activity：仅编译进 debug 变体 APK（不进 demo / expb / release 候选包）。
+         随目标 App 进程运行（与目标包同 UID），可被同进程的 instrumentation 以非 exported 方式启动，
+         由系统经它启动真实 AncsConnectionService 跑通完整 onStartCommand 链。不作为任何交付功能。 -->
+    <application>
+        <activity
+            android:name="com.shuangqiao.ancsdetector.service.IsoLaunchActivity"
+            android:exported="false" />
+    </application>
+</manifest>

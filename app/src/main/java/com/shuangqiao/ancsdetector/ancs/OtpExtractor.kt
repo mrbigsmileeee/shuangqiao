@@ -30,6 +30,14 @@ object OtpExtractor {
         "code", "otp", "pin", "passcode", "verify", "verification", "login",
     )
 
+    // A narrower set of unambiguous OTP keywords. The 4-digit "year" penalty (19xx/20xx) must NOT
+    // fire when one of these is nearby, otherwise legitimate short codes such as 1942 / 2048 get
+    // suppressed. Weaker words like "登录/验证/获取" are deliberately excluded so a year that happens
+    // to sit next to them is still penalised.
+    private val STRONG_POSITIVE = listOf(
+        "验证码", "code", "otp", "passcode", "verify", "verification",
+    )
+
     // Context words that suggest a number is NOT an OTP (order/amount/date/phone/card/etc.).
     private val NEGATIVE = listOf(
         "订单", "单号", "金额", "元", "人民币", "尾号", "卡号", "银行卡", "手机号", "手机", "电话",
@@ -55,8 +63,19 @@ object OtpExtractor {
         if (candidates.isEmpty()) return null
 
         for (c in candidates) {
-            c.score += contextScore(cleaned, lower, c.range)
-            c.score += valuePenalties(c.value)
+            // 所有索引都对齐到 lower（trim + lowercase 后的串），不能用原始 text 的长度：
+            // 通知文本常带首尾空白，用 text.length 会把 end 放大，substring 直接越界；
+            // 少数字符 lowercase 后会变长，故首尾索引一律夹紧到 lower.length。
+            val start = (c.range.first - 15).coerceAtLeast(0).coerceAtMost(lower.length)
+            val beforeEnd = c.range.first.coerceAtMost(lower.length).coerceAtLeast(start)
+            val afterStart = (c.range.last + 1).coerceAtMost(lower.length)
+            val end = (c.range.last + 16).coerceAtMost(lower.length).coerceAtLeast(afterStart)
+            val before = lower.substring(start, beforeEnd)
+            val after = lower.substring(afterStart, end)
+            val hasPositive = POSITIVE.any { before.contains(it) || after.contains(it) }
+            val hasStrong = STRONG_POSITIVE.any { before.contains(it) || after.contains(it) }
+            c.score += contextScore(before, after)
+            c.score += valuePenalties(c.value, hasStrong)
         }
 
         val sorted = candidates.sortedByDescending { it.score }
@@ -70,11 +89,7 @@ object OtpExtractor {
         return best.value
     }
 
-    private fun contextScore(text: String, lower: String, range: IntRange): Int {
-        val start = (range.first - 15).coerceAtLeast(0)
-        val end = (range.last + 16).coerceAtMost(text.length)
-        val before = lower.substring(start, range.first)
-        val after = lower.substring(range.last + 1, end)
+    private fun contextScore(before: String, after: String): Int {
         // Count at most one positive and one negative signal so overlapping/generic keywords
         // (e.g. "验证" and "验证码") do not stack and overwhelm the value penalty (low-cost fix #3).
         var score = 0
@@ -83,12 +98,16 @@ object OtpExtractor {
         return score
     }
 
-    private fun valuePenalties(value: String): Int {
+    private fun valuePenalties(value: String, hasStrongPositiveContext: Boolean): Int {
         var penalty = 0
         // CN mobile number shape (11 digits starting with 1).
         if (value.length == 11 && value.startsWith("1")) penalty -= 40
-        // Year shape (19xx / 20xx).
-        if (value.length == 4 && (value.startsWith("19") || value.startsWith("20"))) penalty -= 50
+        // Year shape (19xx / 20xx). This must NOT fire when a strong OTP keyword (e.g. "验证码") is
+        // nearby, otherwise short codes such as 1942 / 2048 are wrongly suppressed — that was
+        // dropping the 豆瓣 1942 Douban login SMS (rework: OTP extraction hardening).
+        if (value.length == 4 && (value.startsWith("19") || value.startsWith("20")) && !hasStrongPositiveContext) {
+            penalty -= 50
+        }
         // All-identical digits (e.g. 888888) is a weak signal; when a positive keyword such as
         // "验证码" is also present it could otherwise score high (45 base + 40 context) and slip
         // through. Penalise it hard so it is suppressed even with a positive keyword (low-cost fix).

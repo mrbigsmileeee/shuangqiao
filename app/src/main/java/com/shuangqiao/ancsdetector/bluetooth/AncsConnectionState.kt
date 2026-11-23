@@ -54,6 +54,17 @@ sealed interface AncsConnectionState {
         override val isTerminal: Boolean = true
     }
 
+    /**
+     * 系统侧配对记录消失：服务收到**当前目标**的 BOND_NONE 广播，且当时配对表可读、
+     * 确实已不含该地址（区别于 [PairingFailed] 的「LE 加密/绑定建立失败」）。
+     * 终态：不再自动重连；用户到系统蓝牙重新配对后（BOND_BONDED 且身份匹配）自动接回。
+     * 连接意图保持不变——记住的地址就是 BOND_BONDED 时身份匹配的依据，绝不能在这里丢。
+     */
+    data object PairingNeedsVerification : AncsConnectionState {
+        override val label: String = "iPhone 配对状态需要核对"
+        override val isTerminal: Boolean = true
+    }
+
     data class Failed(val message: String) : AncsConnectionState {
         override val label: String = "连接遇到困难"
         override val isTerminal: Boolean = true

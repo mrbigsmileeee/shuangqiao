@@ -66,6 +66,44 @@ class HistoryStoreTest {
     }
 
     @Test
+    fun `pinned records sort before unpinned keeping time order within each group`() {
+        val store = HistoryStore(clock)
+        store.add(record(id = "oldPinned", timestamp = now - 5_000L, pinned = true))
+        store.add(record(id = "newPinned", timestamp = now - 4_000L, pinned = true))
+        store.add(record(id = "newest", timestamp = now - 1_000L))
+        store.add(record(id = "older", timestamp = now - 2_000L))
+
+        // Pinned group first (newest pinned first), then unpinned (newest first).
+        assertEquals(listOf("newPinned", "oldPinned", "newest", "older"), store.snapshot().map { it.id })
+    }
+
+    @Test
+    fun `setPinned moves a record to the pinned group and toggles back`() {
+        val store = HistoryStore(clock)
+        store.add(record(id = "a", timestamp = now - 2_000L))
+        store.add(record(id = "b", timestamp = now - 1_000L))
+
+        store.setPinned("a", true)
+        assertEquals(listOf("a", "b"), store.snapshot().map { it.id })
+        assertTrue(store.snapshot().first { it.id == "a" }.pinned)
+
+        store.setPinned("a", false)
+        assertEquals(listOf("b", "a"), store.snapshot().map { it.id })
+        assertFalse(store.snapshot().first { it.id == "a" }.pinned)
+    }
+
+    @Test
+    fun `delete removes a record by id`() {
+        val store = HistoryStore(clock)
+        store.add(record(id = "keep", timestamp = now - 2_000L))
+        store.add(record(id = "drop", timestamp = now - 1_000L))
+
+        store.delete("drop")
+
+        assertEquals(listOf("keep"), store.snapshot().map { it.id })
+    }
+
+    @Test
     fun `latest otp returns newest code and null when no code exists`() {
         val store = HistoryStore(clock)
         assertNull(store.latestOtp())
@@ -96,6 +134,7 @@ class HistoryStoreTest {
         body: String = "message",
         otp: String? = null,
         timestamp: Long = now,
+        pinned: Boolean = false,
     ) = HistoryRecord(
         id = id,
         appIdentifier = appId,
@@ -104,6 +143,7 @@ class HistoryStoreTest {
         body = body,
         otp = otp,
         timestampMillis = timestamp,
+        pinned = pinned,
     )
 
     private class FakeClock(private val now: Long) : Clock {

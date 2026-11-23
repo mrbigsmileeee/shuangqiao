@@ -1,0 +1,121 @@
+{
+  "title": "双桥 UI 设计走查评审单（WorkBuddy 独立产出，待 Codex 技术评审）",
+  "created": "2026-10-31",
+  "author": "WorkBuddy",
+  "scope": "主界面（MainActivity + view_home_header + HistoryListAdapter + 主题/颜色资源）",
+  "method": "代码审读（layout/drawable/theme/colors/渲染逻辑）+ 真机截图 OCR 坐标核对 + 对比度计算",
+  "verdict": "底子干净克制，问题集中在语义色、状态反馈与按钮权重，不涉及功能性缺陷",
+  "highlights": [
+    "单页仪表盘信息架构正确：状态卡 -> 验证码卡 -> 历史列表，核心产出首屏可达",
+    "浅/深两套颜色 token 完整，夜间模式全覆盖且对比度全部达标（text_secondary #596273 on #FFFFFF ≈ 7:1；夜间 #AEB8C9 on #111318 ≈ 7.5:1）",
+    "圆角语言统一：卡片 24dp / 状态图标 16dp / 按钮胶囊 999dp",
+    "状态三通道编码（图标底+图标形状+文字），不单靠颜色，色盲友好",
+    "无障碍基础好：statusText 带 accessibilityLiveRegion=polite，主控件 48dp+，图标语义完整"
+  ],
+  "issues": [
+    {
+      "id": "UI-01",
+      "severity": "P1",
+      "aspect": "语义色",
+      "location": "drawable/bg_status_connected.xml + MainActivity.renderConnectionPresentation",
+      "finding": "「已连接」成功态图标底色 = primary_container #E5EDFF，与验证码卡 otp_card_background 完全同色，成功态无绿色直觉且状态图标与相邻卡片视觉同化",
+      "fix_suggestion": "引入独立 success 语义色（绿系，如 #2FA36B，容器 #E7F6EC），建立 蓝=操作/绿=成功/橙=警示/灰=闲置 完整语义映射",
+      "target": "P1.3 发布加固前"
+    },
+    {
+      "id": "UI-02",
+      "severity": "P1",
+      "aspect": "按钮权重",
+      "location": "activity_main.xml primaryActionButton + ConnectionUiPolicy",
+      "finding": "已连接态全屏唯一 primary 大蓝按钮是「断开连接」——低频破坏性操作占用最高视觉权重，正向动作（连接/重试）反而弱化",
+      "fix_suggestion": "断开改用 tonal/outline 弱化呈现；primary 留给正向连接动作。P1.2 无感化后按钮路径将隐藏，但 P1.1 现网 APK 仍可见，建议一并修",
+      "target": "P1.2 顺手 / P1.3 必做"
+    },
+    {
+      "id": "UI-03",
+      "severity": "P2",
+      "aspect": "状态反馈",
+      "location": "HomeConnectionPresentation connecting/retrying + renderConnectionPresentation",
+      "finding": "连接中/退避重连仅有文字变化，图标仍为灰底 idle，无动画；退避 1-60s 期间界面像假死，用户无法区分进行中与卡死",
+      "fix_suggestion": "连接中图标加旋转/脉冲动画，重试期显示第 N 次尝试或倒计时。P1.2 自动重连成为常态画面后此问题影响面更大",
+      "target": "P1.2 / P1.3"
+    },
+    {
+      "id": "UI-04",
+      "severity": "P2",
+      "aspect": "滚动反馈",
+      "location": "MainActivity.kt:231 addHeaderView(view_home_header) 结构",
+      "finding": "状态卡+验证码卡作为 ListView header 随滚动移出屏幕，向下翻历史时最新验证码与复制入口消失；新码到达无界面提示（仅通知栏横幅）",
+      "fix_suggestion": "最新验证码到达时任意滚动位置给界面反馈（吸顶提示/横幅/触发 OtpMascotExpression 三态动画），依托自动复制闭环做无感确认",
+      "target": "P1.2 / P1.3"
+    },
+    {
+      "id": "UI-05",
+      "severity": "P3-risk",
+      "aspect": "资产来源",
+      "location": "drawable-nodpi/ic_mascot_idle|received|expired.png（354x275，10-31 19:18，git 未跟踪）",
+      "finding": "三态 mascot PNG 为工作区未跟踪文件，与 10-29 定稿口径「豆包底稿含水印须重绘去除」的关系未确认；若含水印底稿直接上界面有版权风险",
+      "fix_suggestion": "需 Codex 技术确认图片来源与是否含水印；P1.3 矢量版落地前标注为临时占位",
+      "target": "P1.3 前必确认",
+      "open_question": true
+    },
+    {
+      "id": "UI-06",
+      "severity": "P3",
+      "aspect": "控件一致性",
+      "location": "MainActivity.rebindDeviceSpinner（setSelection(0,false) 恒显占位）",
+      "finding": "选中设备后按钮区下拉仍显示「选择设备」占位，与状态卡内已显示设备名不一致",
+      "fix_suggestion": "选中后下拉显示当前设备名，占位仅首次出现",
+      "target": "打磨期"
+    },
+    {
+      "id": "UI-07",
+      "severity": "P3",
+      "aspect": "样式断层",
+      "location": "rebindDeviceSpinner setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)",
+      "finding": "主界面为标准胶囊风格，下拉展开却是系统默认白底列表样式，存在界面语言断层",
+      "fix_suggestion": "自定义 dropdown item 布局与主风格统一（圆角/选中态/字色）",
+      "target": "打磨期"
+    }
+  ],
+  "suggested_landing": [
+    "P1.2（无感连接）顺手修 UI-02/UI-04：按钮路径本就在改，新码提示是无感闭环的直接延伸",
+    "P1.3 发布加固前必修 UI-01/UI-03/UI-05：语义色、连接动效、mascot 版权属公众可见项",
+    "UI-06/UI-07 归入发布前打磨清单"
+  ],
+  "files_read": [
+    "app/src/main/res/layout/activity_main.xml",
+    "app/src/main/res/layout/view_home_header.xml",
+    "app/src/main/res/layout/spinner_item.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values-night/colors.xml",
+    "app/src/main/res/values/themes.xml",
+    "app/src/main/res/values-night/themes.xml",
+    "app/src/main/res/values/styles.xml",
+    "app/src/main/res/drawable/bg_status_connected.xml",
+    "app/src/main/res/drawable/bg_status_attention.xml",
+    "app/src/main/res/drawable/bg_status_neutral.xml",
+    "app/src/main/res/drawable/bg_surface_card.xml",
+    "app/src/main/res/drawable/bg_otp_card.xml",
+    "app/src/main/res/drawable/bg_primary_button.xml",
+    "app/src/main/res/drawable/bg_button_capsule.xml",
+    "app/src/main/res/drawable/bg_filter_chip.xml",
+    "app/src/main/res/drawable/bg_history_card.xml",
+    "app/src/main/res/drawable/bg_device_spinner.xml",
+    "app/src/main/java/com/shuangqiao/ancsdetector/MainActivity.kt",
+    "app/src/main/java/com/shuangqiao/ancsdetector/ui/HomeConnectionPresentation.kt",
+    "app/src/main/java/com/shuangqiao/ancsdetector/ui/HistoryListAdapter.kt"
+  ],
+  "status": "Codex 额度用尽（10-31 晚，桥接消息滞留队列），WorkBuddy 已代出技术意见并经用户拍板排期；Codex 恢复后复核。评审落地前不修改任何源码",
+  "audit": {
+    "name": "UI-05 mascot 水印核查（2026-10-31 23:2x，WorkBuddy）",
+    "method": "RapidOCR 全图扫描 + alpha 通道/四角 8% 边缘像素分析 + 中央 OCR 区域颜色分布",
+    "findings": [
+      "三张 PNG 均为透明底已抠图（左右边缘纯白像素 0/552，全透明 30%），非豆包白底直出",
+      "四角 8% 边缘半透明白色像素均为 0，无角标水印",
+      "OCR 识字 '0000'（conf 0.59/0.64）位于图像中央 (49,124)-(289,203)，系海獭主体图案误判，非文字水印",
+      "结论：可见水印风险排除",
+      "遗留：文件为 git 未跟踪（10-31 19:18 生成），生成者/是否原创绘制仍未确认，建议 Codex 恢复后补一句来源确认或由用户拍板保留"
+    ]
+  }
+}

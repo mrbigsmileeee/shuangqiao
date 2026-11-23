@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    横屏（手机）：可视高度只有 400dp 左右，208dp 状态卡 + 192dp 验证码卡会把列表挤出首屏。
+    这里收紧卡片内边距、卡片间距与最小高度，让验证码卡尽量留在首屏。
+    注意：平板的横屏会命中 values-sw600dp（尺寸限定符优先级高于方向），因此不受本文件影响。
+-->
+<resources>
+    <dimen name="app_bar_min_height">64dp</dimen>
+    <dimen name="content_horizontal_padding">32dp</dimen>
+    <dimen name="content_padding_bottom">16dp</dimen>
+
+    <dimen name="home_header_padding_top">6dp</dimen>
+    <dimen name="home_header_padding_bottom">6dp</dimen>
+    <dimen name="home_status_card_min_height">140dp</dimen>
+    <dimen name="home_latest_otp_min_height">128dp</dimen>
+    <dimen name="home_card_padding">14dp</dimen>
+    <dimen name="home_card_spacing">10dp</dimen>
+    <dimen name="home_history_section_margin_top">10dp</dimen>
+    <dimen name="home_empty_padding">16dp</dimen>
+</resources>

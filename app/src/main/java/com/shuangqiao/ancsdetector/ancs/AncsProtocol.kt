@@ -42,9 +42,20 @@ object AncsProtocol {
     /** Single response reassembly buffer cap (bytes), per contract. */
     const val DATA_SOURCE_BUFFER_CAPACITY = 8192
 
-    /** Outstanding request queue capacity, per contract. */
-    const val REQUEST_QUEUE_CAPACITY = 32
+    /**
+     * Outstanding request queue capacity, per contract.
+     *
+     * 32 → 64（P1.2 收口）：微信/QQ 群消息可能在一两秒内连发几十条通知源事件，
+     * 原容量会「丢最旧保最新」，把排队中的较早通知直接挤掉，表现为「微信通知没有全部进记录」。
+     * 放大队列让突发窗口内的通知都能被逐个拉取属性；拉取仍然串行、单飞，不会放大并发。
+     */
+    const val REQUEST_QUEUE_CAPACITY = 64
 
-    /** Time after which an in-flight request is abandoned and the session reset, per contract #9. */
-    const val IN_FLIGHT_TIMEOUT_MILLIS = 10_000L
+    /**
+     * Time after which an in-flight request is abandoned/skipped (contract #9).
+     *
+     * 10s → 4s（缩小超时破坏半径）：单条超时 4 秒即跳过，宁丢单条不拖垮整批；
+     * ANCS Control Point 本就要求串行，不放开并发。
+     */
+    const val IN_FLIGHT_TIMEOUT_MILLIS = 4_000L
 }

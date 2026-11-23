@@ -102,6 +102,20 @@ class StartupCoordinatorTest {
     }
 
     @Test
+    fun `user paused intent blocks automatic restore even with valid bond`() {
+        // 缺口②回归：进程重启后内存态 Intent 为 Idle，持久化 paused=true
+        // 仍必须阻止自动连接（用户主动断开过，重启 App 后也不擅自重连）。
+        assertEquals(
+            StartupAction.NoOp,
+            resolve(
+                savedDevice = saved,
+                connectionState = AncsConnectionState.Disconnected("对端断开"),
+                pausedByUser = true,
+            ),
+        )
+    }
+
+    @Test
     fun `bonded device absent with failed connection state shows repair`() {
         assertEquals(
             StartupAction.ShowNeedsRepair(saved),
@@ -211,6 +225,7 @@ class StartupCoordinatorTest {
         isBluetoothEnabled: Boolean = true,
         connectionIntent: ConnectionIntent = ConnectionIntent.Idle,
         connectionState: AncsConnectionState = AncsConnectionState.Idle,
+        pausedByUser: Boolean = false,
     ): StartupAction = coordinator.resolve(
         savedDevice = savedDevice,
         bondedDevices = bondedDevices,
@@ -218,6 +233,7 @@ class StartupCoordinatorTest {
         isBluetoothEnabled = isBluetoothEnabled,
         connectionIntent = connectionIntent,
         connectionState = connectionState,
+        pausedByUser = pausedByUser,
     )
 
     private companion object {

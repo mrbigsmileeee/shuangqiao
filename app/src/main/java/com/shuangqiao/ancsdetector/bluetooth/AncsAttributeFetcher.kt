@@ -1,11 +1,13 @@
 package com.shuangqiao.ancsdetector.bluetooth
 
+import android.util.Log
 import com.shuangqiao.ancsdetector.ancs.AncsProtocol
 import com.shuangqiao.ancsdetector.ancs.DataSourceReassembler
 import com.shuangqiao.ancsdetector.ancs.GetNotificationAttributesCommand
 import com.shuangqiao.ancsdetector.ancs.NotificationSourceEvent
 import com.shuangqiao.ancsdetector.ancs.OtpExtractor
 import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
+import java.util.UUID
 
 /**
  * Coordinates fetching notification attributes over ANCS.
@@ -24,8 +26,9 @@ import com.shuangqiao.ancsdetector.ancs.ResolvedAncsNotification
  *    Complete only once all four requested attributes are present (rewrite A).
  *  - Wait for the Control Point write callback before tracking the in-flight request, with up to
  *    [MAX_WRITE_ATTEMPTS] attempts; give up and rebuild the session on persistent failure (rewrite D).
- *  - On timeout, truly rebuild the ANCS session (close + reconnect) instead of pumping on the same
- *    GATT, so stale fragments cannot pollute the next request (contract #9, rewrite C).
+ *  - On timeout, skip only the timed-out UID and advance the queue; rebuild the session only when
+ *    the queue is empty, so one slow response cannot destroy the whole pending burst
+ *    (contract #9, rewrite C narrowed).
  *  - Resolve every real-time app notification for local history, extracting a possible OTP in memory.
  *
  * Threading: every public method must be called from a single serialized thread (the client routes
@@ -42,7 +45,13 @@ class AncsAttributeFetcher(
     private val onResolved: (ResolvedAncsNotification) -> Unit,
     private val onSessionRebuildNeeded: () -> Unit = {},
 ) {
+    private companion object {
+        const val TAG = "AncsFetcher"
+        const val MAX_TRACKED_INSTANCES = 256
+    }
+
     private val queue = ArrayDeque<Long>()
+    private val notificationInstances = LinkedHashMap<Long, String>()
     private var inFlightUid: Long? = null
     private var pendingUid: Long? = null   // awaiting Control Point write acknowledgement
     private var voidedInFlight = false     // Removed hit the in-flight request
@@ -54,6 +63,15 @@ class AncsAttributeFetcher(
     private var sessionId = 0L
 
     private val MAX_WRITE_ATTEMPTS = 2
+
+    /**
+     * Observability only — never log notification bodies or OTP values (contracts #11/#12/#15).
+     * Level W is deliberate: Flyme (and some other OEM ROMs) filter out Debug/Verbose logcat,
+     * so anything below W would be invisible in the field.
+     */
+    private fun log(message: String) {
+        Log.w(TAG, message)
+    }
 
     fun setReady(ready: Boolean) {
         this.ready = ready
@@ -67,16 +85,24 @@ class AncsAttributeFetcher(
     }
 
     fun onNotification(event: NotificationSourceEvent) {
-        if (!ready) return
+        // Payload-free trace: event id / UID / history flag / queue depth only.
+        log("event=${event.eventId} uid=${event.notificationUid} preExisting=${event.isPreExisting} queue=${queue.size}")
+        // Queue live events received while the second CCCD is still being enabled.
+        // pump() waits for ready; setReady(false) clears the queue on session teardown.
         when (event.eventId) {
-            AncsProtocol.EVENT_ID_REMOVED -> voidUid(event.notificationUid)
+            AncsProtocol.EVENT_ID_REMOVED -> {
+                notificationInstances.remove(event.notificationUid)
+                voidUid(event.notificationUid)
+            }
             AncsProtocol.EVENT_ID_ADDED -> {
                 if (event.isPreExisting) return // skip history replays (contract #8)
+                instanceFor(event.notificationUid)
                 enqueue(event.notificationUid)
             }
             AncsProtocol.EVENT_ID_MODIFIED -> {
                 if (event.isPreExisting) return
-                if (event.notificationUid == currentUid) {
+                instanceFor(event.notificationUid)
+                if (event.notificationUid == currentUid && !voidedInFlight) {
                     // Modified for the request currently being fetched (including the pending-write
                     // phase): re-fetch once it completes (issue #2).
                     dirty = true
@@ -141,13 +167,26 @@ class AncsAttributeFetcher(
     }
 
     private fun enqueue(uid: Long) {
-        if (uid == currentUid) return
+        // A removed in-flight UID may be reused before its old response arrives.
+        if (uid == currentUid && !voidedInFlight) return
         if (queue.contains(uid)) return
         if (queue.size >= AncsProtocol.REQUEST_QUEUE_CAPACITY) {
             queue.removeFirst()   // drop oldest pending, keep the latest (rewrite E)
         }
         queue += uid
         pump()
+    }
+
+    private fun instanceFor(uid: Long): String {
+        notificationInstances[uid]?.let { return it }
+        val instance = UUID.randomUUID().toString()
+        notificationInstances[uid] = instance
+        while (notificationInstances.size > MAX_TRACKED_INSTANCES) {
+            val oldest = notificationInstances.keys.firstOrNull { it != currentUid && !queue.contains(it) }
+                ?: break
+            notificationInstances.remove(oldest)
+        }
+        return instance
     }
 
     private fun voidUid(uid: Long) {
@@ -175,8 +214,28 @@ class AncsAttributeFetcher(
 
     private fun onTimeout() {
         timeoutHandle = null
-        // Contract #9: rebuild the session so stale fragments cannot pollute the next request.
-        abandonSession()
+        val timedOutUid = inFlightUid
+        // A reused UID cannot distinguish old late fragments from the new response.
+        val hasReusedTimedOutUid = timedOutUid != null && queue.contains(timedOutUid)
+        // 失败半径收敛：单条超时只跳过当前 UID，不再清空整个队列重建会话。
+        // 但若队列已空且没有新事件，说明连接整体坏死，仍需整段重建保底。
+        // Still reset the reassembler: a half-received response must not bleed into the next UID.
+        reassembler.reset()
+        dirty = false
+        voidedInFlight = false
+        inFlightUid = null
+        pendingUid = null
+        writeAttempts = 0
+        if (hasReusedTimedOutUid) {
+            log("timed out uid=$timedOutUid with reused UID; rebuilding session")
+            abandonSession()
+        } else if (queue.isEmpty()) {
+            log("timed out uid=$timedOutUid queue=0; nothing left, rebuilding session")
+            abandonSession()
+        } else {
+            log("timed out uid=$timedOutUid; skipping it, queue=${queue.size}")
+            pump()
+        }
     }
 
     /** Tears the session down completely (used on setReady(false) and before a rebuild). */
@@ -189,12 +248,16 @@ class AncsAttributeFetcher(
         dirty = false
         writeAttempts = 0
         queue.clear()
+        notificationInstances.clear()
         reassembler.reset()
     }
 
     /** Rebuilds the session: the transport closes and reconnects, then setReady(true) resumes. */
     private fun abandonSession() {
+        ready = false
+        val queued = queue.size   // captured before teardown clears it
         teardownSession()
+        log("session rebuild: queue=$queued")
         onSessionRebuildNeeded()
         // Do NOT pump here; pump only after the new Ready (rewrite C).
     }
@@ -228,6 +291,8 @@ class AncsAttributeFetcher(
         val otp = OtpExtractor.extract(message)
             ?: OtpExtractor.extract(subtitle)
             ?: OtpExtractor.extract(title)
+        // Boolean flag only — the OTP value itself and the body text must never be logged.
+        log("resolved uid=${response.notificationUid} hasOtp=${otp != null}")
         onResolved(
             ResolvedAncsNotification(
                 notificationUid = response.notificationUid,
@@ -236,6 +301,7 @@ class AncsAttributeFetcher(
                 subtitle = subtitle,
                 message = message,
                 otp = otp,
+                notificationInstanceId = instanceFor(response.notificationUid),
             ),
         )
 

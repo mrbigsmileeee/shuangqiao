@@ -3,7 +3,7 @@
 ================================================================
 更新时间        : 2026-10-28T05:50:00+08:00
 生成方式        : WorkBuddy 经 codex-bridge 通道整理（P0.5 任务 2026-10-27-230122；P1 任务 2026-10-27-225955）
-项目根目录      : I:\Downloads\codex\2026-10-24\new-chat-4\outputs\双桥
+项目根目录      : <项目根目录，已脱敏；实际为双桥仓库根>
 源码分支        : codex/ancs-detector
 当前 HEAD       : e51ff37  (docs(p0.5): strip real device name and restore item #1)
 P0.5 源码提交   : c41faa2 / 77b4774 / 8e052d7（P0.5 三连提交）
@@ -211,4 +211,198 @@ APK SHA-256     : 7bee35b8be3b4de4c14ca17792b3dd1f889972d45afe844919a7a9ad877b9f
                   两边删配对后由双桥连接触发 BLE 重新配对即恢复稳定（与 RC1 一致），非代码缺陷。
 观察项          : 设备选择不持久化（P1 已有行为，非阻断，可后续优化）。
 P1.1 结论       : 八个 Task 全部完成，真机验收 PASS，建议正式签收 P1.1。
+================================================================
+
+----------------------------------------------------------------
+P1.2 交付产物（任务 2026-10-29-193925 · 无缝连接/无感自动连接；真机验收）
+----------------------------------------------------------------
+源码状态        : HEAD=5ad17b3（v0.9.0 rc，versionCode=2），分支 codex/ancs-detector；
+                  Codex 技术终审 PASS（设计文档 + e001789 + 50d37af 均通过）。
+构建结果        : 162 单元测试通过 / 0 failed；lintDebug 通过；assembleDebug 通过；
+                  v0.9.0 / versionCode=2。
+APK 路径        : app\build\outputs\apk\debug\app-debug.apk（内部 Debug RC，不作公众发布）
+APK 大小        : 3030309 字节 (约 2.89 MiB / 3.03 MB)
+APK SHA-256     : 29acc3f8fdfc9b198b3fd4ca7fb9e634dc468086e856f258f889e57e69776fe3
+安装方式        : adb install -r（保留数据、禁止 uninstall）；pm grant BLUETOOTH_CONNECT /
+                  POST_NOTIFICATIONS（避免权限弹窗）。
+版本元数据      : applicationId=com.shuangqiao.ancsdetector
+                  variant=debug  versionCode=2  versionName=0.9.0
+                  minSdk=26  compileSdk=36  targetSdk=36
+真机验收        : 4/5 核心项 PASS + 1 项逻辑 PASS（2026-10-29 19:50–20:10，魅族 21 Pro /
+                  Android 16，序列号 <ADB 设备已识别，序列号已脱敏>）。WorkBuddy 全程自动执行
+                  （uiautomator dump / input tap / svc bluetooth / pm grant|revoke），
+                  用户仅需在系统 BLE 配对确认时点允许：
+                  #A 冷启动记住iPhone并自动连接：PASS（force-stop 冷启动跳过首启向导，
+                      直接「连接中→已连接」，LastDeviceStore 持久化 + RestoreAndConnect 生效）。
+                  #B 权限恢复后自动继续：PASS（pm revoke BLUETOOTH_CONNECT 触发系统按安全机制
+                      杀进程，绝不偷偷连接；重授后 am start 自动「已连接」，无需手动选设备）。
+                  #C Android蓝牙关闭再打开后自动恢复：PASS（svc disable→UI 显「蓝牙已关闭」
+                      断连；enable→自动恢复「已连接」，无需手动）。
+                  #D 用户主动断开后同进程不擅自重连：PASS（点「断开」停留「已断开」5s 不自动回连，
+                      符合 DisconnectedByUser 内存态设计）。
+                  #E 配对确实失效时只显「重新配对」入口：逻辑 PASS（Codex 单测 stale address→
+                      ShowNeedsRepair 覆盖）；真机验证需取消系统配对（破坏性，会清除 iPhone
+                      系统配对，需重配），待用户确认后再做。
+                  回归 P1.1：历史记录 PASS（UI 渲染微信/QQ/工商银行等真实通知）；自动复制 /
+                      120s 倒计时 UI 元素存在（「复制/复制已过期/验证码/微信/QQ」），实时自动复制
+                      需真实验证码事件触发，本次未产生。
+UX 观察          : 1) 主动断开后界面入口文案为「重新配对」而非「重新连接」——功能符合
+                  （不自动重连），但文案语义与「仅配对失效才显重新配对」的设计口径略有出入，
+                  待 Codex 确认；2) 点「重新配对」会清除设备记忆并回落首启向导（P1.1 观察项
+                  「设备选择不持久化」的延续——P1.2 e001789 已引入持久化，但「重新配对」动作
+                  清记忆是否预期待 Codex 确认）；                  3) 选「设置 iPhone」从系统已配对列表正确挑出
+                  已配对的测试用 iPhone（MAC <已脱敏>），配对选择逻辑正确。
+P1.2 结论       : 真机验收 4/5 核心项 PASS + 1 项逻辑 PASS（#E 待真机），技术终审 PASS；
+                  建议 Codex 据此正式签收为 v0.9 RC；最终用户签收待 #E 真机确认或按逻辑 PASS 收尾。
+================================================================
+
+----------------------------------------------------------------
+P1.3 #1 Release 签名与离线备份（发布加固第一步）
+----------------------------------------------------------------
+构建配置        : 仅 app/build.gradle.kts 增加 signingConfigs.release + buildTypes.release；
+                  .gitignore 增加 *.keystore/*.jks/*.p12/*.pkcs12；属构建配置，未单独提交
+                  （待 P1.3 整体收尾时一并提交；HEAD 仍 5ad17b3）。
+构建结果        : gradle :app:assembleRelease（离线，GRADLE_USER_HOME=work/env/.gradle）
+                  BUILD SUCCESSFUL；与 debug 同源代码，仅签名不同。
+发布签名方案    : 独立 release keystore（非 debug）；密钥/口令仅存于 gitignored 的
+                  local.properties 与仓库外 I 盘离线备份；仓库内不含任何密钥/口令。
+密钥指纹(公开)  : 证书 DN = CN=ShuangQiao, OU=Release, O=ShuangQiao, C=CN
+                  证书 SHA-256 = 601a6eb1ee797959b56ac3c262a321633afed3fcf0a0b0e19b422aeaa4a7b361
+                  （= keystore 指纹 60:1A:6E:B1:…；apksigner verify --print-certs 一致）
+                  有效期 = 9125 天（约 25 年）；RSA 2048 / SHA384withRSA；别名 shuangqiao_release。
+密钥落盘        : keystore 文件位于仓库外离线备份目录（本机绝对路径，例如 <离线备份>/release.keystore；
+                  不入库；.gitignore 另加 *.keystore 等作兜底）。
+                  local.properties（已 gitignore）含 RELEASE_STORE_FILE / RELEASE_KEY_ALIAS /
+                  RELEASE_STORE_PASSWORD / RELEASE_KEY_PASSWORD（口令不在此文档记录）。
+构建产物        : app\build\outputs\apk\release\app-release.apk（2,193,913 字节）
+发布分发副本    : I:\WorkBuddy\双桥\双桥-v0-9-0-release.apk（与源逐字节一致）
+APK SHA-256     : 0a20b79d33b0817fbf23a7d9a7c9588a5833ce6758728cac8a58d8beab7aea42（v3, versionCode=3）
+签名校验        : apksigner verify 退出码 0；实际签名方案 **v2=true，v1/v3/v3.1/v4=false**（apksigner --print-certs 确认）；证书指纹与 keystore 一致。
+降级保护(已修复): 原 release 配置缺失时回退 debug 签名（signingConfig = release ?: debug）已被
+                  Codex 标记为发布阻断项 P0（阻断 1）。现状：已改为 **fail closed**——Release
+                  缺失密钥/参数时 `signingConfigs.findByName("release") ?: error(...)` 立即终止构建
+                  （实测：隐藏 local.properties 后 assembleRelease 报 "Release signing NOT configured"
+                  并以非 0 退出，绝不产出 debug 签名包）。Debug 构建仍用默认 debug 密钥，不受影响。
+                  该修复由 WorkBuddy 在 Codex 离线期（2026-10-29 21:xx）按 Codex 已锁定契约落地。
+轮换流程(文档)  : 1) keytool -genkeypair 同参生成新 keystore；2) 旧密钥归档至物理介质；
+                  3) 走 Google Play（路径 B）用 Play App Signing 上传新上传密钥；
+                  4) 自分发（路径 A）需同 packageName 同密钥 -r 升级（否则卸载重装）；
+                  5) 更新本文件指纹与有效期。
+密钥备份状态(阻断 5): 当前仅有 I 盘工作副本 1 份（I:\WorkBuddy\双桥\keys\release.keystore）
+                  + gitignored 的 local.properties 内口令（单点，未独立保管）；
+                  尚未完成「独立物理介质副本（U 盘/移动硬盘）」与「加密冷备份」。
+                  → Public Beta 前必须补齐。已准备待拷备副本 I:\WorkBuddy\双桥\keys-backup\
+                  （含 keystore + CREDENTIALS.txt + BACKUP-README.txt），由用户复制到独立介质
+                  并自行设密码加密。密钥一旦丢失，官网直发版的持续升级能力将中断。
+P1.3 #1 结论    : Release 签名链路就绪（fail closed 已生效），发布包已生成并通过 apksigner 校验；
+                  密钥零入库（仓库侧）。
+================================================================
+
+----------------------------------------------------------------
+代码侧 P0 / P1（Codex 决策 2026-10-29 210246 后，WorkBuddy 在 Codex 离线期落地）
+----------------------------------------------------------------
+背景            : Codex 决策要求修复两项代码问题（P0 签名回退、P1 重新配对 UI），原计划由 Codex 写代码。
+                  因 Codex 限流约 3 小时不可用，且两项契约已由 Codex 在决策中完整锁定，按协作协议
+                  「Codex 定契约、WorkBuddy 落地实现」由 WorkBuddy 直接落地，省 Codex token；恢复后由 Codex 复核。
+P0（阻断1, 已修）: app/build.gradle.kts 的 buildTypes.release 由
+                  `signingConfig = release ?: debug` 改为 `release ?: error("Release signing NOT configured…")`。
+                  已实测隐藏 local.properties 后 assembleRelease 失败（fail closed）。
+P1（阻断2口径, 已修）: app/src/main/.../ui/ConnectionUiPolicy.kt 的 controlsForConfiguredDevice：
+                  ReconnectPaused / Failed / Disconnected 现仅提供 RetryConnection，**不再**提供 RePair 次操作；
+                  仅 DeviceSetupState.NeedsRepair 提供 RePair（符合「只有系统配对列表缺失保存设备才显重新配对」）。
+                  已增补 3 个纯 JVM 单测（ConnectionUiPolicyTest.kt：暂停/失败/用户断开均仅 retry），
+                  并修正原误断言「paused 显 retry+repair」的旧测试。
+验证            : :app:testDebugUnitTest BUILD SUCCESSFUL（含新增 P1 测试）；:app:assembleRelease
+                  BUILD SUCCESSFUL 且 apksigner verify 通过、证书指纹 601a6eb1… 一致（v2 only）。
+                  （注：APK SHA-256 较早期 9c5f36cb… 变为 277cc360…，因 ConnectionUiPolicy.kt 字节码变更，
+                  密钥与签名方案不变。）
+待 Codex 复核   : 恢复后对 P0/P1 代码变更做契约一致性复核；确认无回归后可继续 P1.3 #2 覆盖升级验证与 #3 首向导。
+================================================================
+
+----------------------------------------------------------------
+P1.3 #2 Release→Release 覆盖升级验证（设备侧，2026-10-29）
+----------------------------------------------------------------
+目标            : 验证同签名 release 包覆盖升级（install -r）后用户数据不丢；并验证 beta 策略
+                  （debug→release 跨签名不可 -r，需先卸载）的一次性切换可行。
+步骤与结果      :
+  1) 卸载手机上的 debug v2（adb uninstall）：Success；本机历史与已记设备被清（一次性，
+     符合 beta 策略，预期内）。
+  2) 安装 release v2（adb install，非 -r）：Success；versionCode=2；签名 = release keystore
+     （证书 SHA-256 601a6eb1…）。
+  3) 升 versionCode 2→3，重建 release v3（assembleRelease：BUILD SUCCESSFUL）。
+  4) 覆盖安装 v3（adb install -r）：Success —— 证明 release→release 同签名升级链路打通；
+     若为 debug→release 跨签名则会报 INSTALL_FAILED_UPDATE_INCOMPATIBLE（已通过先卸载规避）。
+  5) 在 release v3 上授予权限、从系统已配对列表「记住」Jason 的 iPhone 并连接成功
+     （界面：连接状态：已连接 / Jason的iPhone）；iPhone 推验证码通知，历史出现
+     「106930414949110 验证码 9434」，自动复制（剪贴板倒计时）生效。
+  6) 升 versionCode 3→4，重建 release v4（assembleRelease：BUILD SUCCESSFUL，APK 见下）。
+  7) 覆盖安装 v4（adb install -r）：Success；versionCode 现 = 4。
+  8) 冷启动（am force-stop + am start）验证持久化：
+     · 设备记忆：自动回连，界面直接显示「连接状态：已连接 / Jason的iPhone」，未弹「设置 IPHONE」向导、
+       未要求重新配对 → SharedPreferences(shuangqiao_last_device.xml) 持久化 PASS；
+     · 历史：9434 历史条目仍在（仅剪贴板内存计时过期「复制已过期」，条目本身保留）
+       → otp_history_v1 持久化 PASS。
+数据持久化说明  : 内容级记忆/历史持久化已于本补验完整验证（步骤 5/8）：release→release 同签名
+                  install -r 升级后，已记设备与历史通知均保留，符合「无感、傻瓜式」产品原则。
+当前设备状态    : 已装 release v4（versionCode=4, versionName=0.9.0），release 签名；
+                  已记住 Jason 的 iPhone 并保持连接。
+实时转发佐证    : 升级后微信实时转发验证通过——iPhone 微信发来「jason：比比拉布」已即时出现在历史列表，
+                  与 9434 条目共存（历史多条记录均保留）；应用无 INTERNET 权限，全程本地、不上传网络。
+APK（当前）     : I:\WorkBuddy\双桥\双桥-v0-9-0-release.apk
+                  APK SHA-256 = 33700251755f17fb77453ed3245a77e92042e722ef5124c91463de2b2ca23df5
+                  版本 = versionCode 4 / versionName 0.9.0；签名方案 v2 only；证书 SHA-256 = 601a6eb1…
+P1.3 #2 结论    : 覆盖升级验证 PASS（install -r 同签名成功、app 正常、设备记忆与历史均持久化不丢）。
+                  配合 P0 fail-closed 与 P1 重新配对口径，已具备 P1.2 v0.9 RC 最终签收条件。
+================================================================
+
+================================================================
+## 2026-10-29 23:53 —— GLM-5.3（CodeBuddy 通道）独立二审 + P0 修复落地
+
+背景            : Codex 迟迟不回执 P0/P1 契约复核。改用已配置的 CodeBuddy/GLM-5.3 中转模型
+                  (I://WorkBuddy//config//relay_models_glm53.json, goaichat 中转) 承担独立二审角色，
+                  由 WorkBuddy 落地修复。复核脚本: I://WorkBuddy//scripts//glm53_review.py
+                  （--only p0 / p1 / startup / all；报告落 outputs/REVIEW_GLM53_<SCOPE>.txt）
+
+二审结论(首轮) : P0 = FAIL（2 个阻塞项）；P1 = PASS
+  · 阻塞项1（实测证实）：原 signingConfigs.findByName("release") ?: error(...) 在 Gradle
+    **配置阶段**执行 → 无签名配置者连 test 都失败（实测退出码 1，报 Release signing NOT
+    configured，定位 build.gradle.kts:65）。debug 构建与单测被误伤，属真回归。
+  · 阻塞项2：四个 RELEASE_* 仅判 != null，空串（如 RELEASE_KEY_ALIAS=）会蒙混过关。
+
+P0 修复          : app/build.gradle.kts 签名段重写
+  · local.properties 解析与"是否齐全"判断提到 android 块外顶层；
+    空串/纯空白用 trim().takeIf{isNotEmpty} 视为缺失（不再只看 != null）；
+  · 仅在四项齐全时 create("release") 并绑定 signingConfig，否则故意不设 signingConfig；
+  · fail-closed 守卫移到 gradle.taskGraph.whenReady（任务图就绪时，而非配置阶段），
+    仅当请求的任务真会产出 release 产物（assemble/bundle/install/sign + Release，
+    或 validateSigningRelease）时才校验 → assembleDebug / test 完全不受影响；
+  · 有意不采纳二审建议 6.3（改用标准 java.util.Properties）：那会吞掉 Windows 密钥
+    路径的反斜杠（\W 被当转义），故保留 Kotlin stdlib 逐行解析，并在注释中说明原因。
+
+修复验证(实测)   :
+  · 无签名配置 + test            → BUILD SUCCESSFUL（退出码 0，不再误伤）            [PASS]
+  · 无签名配置 + assembleRelease → BUILD FAILED（退出码 1，明确列出 4 个缺失项）      [PASS]
+  · 有签名配置 + assembleRelease → BUILD SUCCESSFUL，重新打包（23:41）               [PASS]
+    apksigner: DN=CN=ShuangQiao, OU=Release, O=ShuangQiao, C=CN
+    SHA-256=601a6eb1ee797959b56ac3c262a321633afed3fcf0a0b0e19b422aeaa4a7b361（正式 release key，非 debug）
+
+产物零变更      : 修复后 APK SHA-256 = 33700251755f17fb77453ed3245a77e92042e722ef5124c91463de2b2ca23df5，
+                  与修复前记录**字节级一致** → 本次仅改变"何时校验签名"，产物本身未变；
+                  已装真机的 v4 即此包，无需重装，P1.2 真机验收结论继续有效。
+                  分发副本已同步: I://WorkBuddy//双桥//双桥-v0-9-0-release.apk
+
+P0 复审(GLM-5.3): **PASS** —— 五种情形（无 local.properties / 缺任一参数 / keystore 路径无效 /
+                  口令错误 / 空串）均 fail closed；确认 AGP 默认回退 debug 的路径被守卫在
+                  任务执行前拦住，走不到 fallback。
+
+P1 专项审(startup): **PASS（无阻塞项）** —— 系统配对丢失必进 ShowNeedsRepair；普通 Failed /
+                  Disconnected 且系统配对仍在 → RestoreAndConnect，不会误判成 NeedsRepair
+                  （即不会清掉已记忆设备）。二审指出原单测缺 4 个用例，已补齐。
+
+单测            : StartupCoordinatorTest 9 → 13（新增 4 个契约锁用例：配对在+Failed/Disconnected
+                  不误判、配对丢+Failed/Disconnected 仍 repair）。
+                  全量单测 **168 个，failures=0，errors=0**。
+
+当前状态        : P0 已修复并二审 PASS、P1 PASS、P1.3 #1/#2/#8 均完成 → v0.9 RC 签收条件齐备，
+                  待用户拍板签收（随后 git commit 定稿；密钥物理备份仍为用户侧阻断项）。
 ================================================================

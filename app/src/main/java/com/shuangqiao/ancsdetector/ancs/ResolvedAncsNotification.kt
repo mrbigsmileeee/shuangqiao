@@ -21,4 +21,6 @@ data class ResolvedAncsNotification(
     val subtitle: String,
     val message: String,
     val otp: String?,
+    /** Transient identity for this notification instance; never use UID alone across sessions. */
+    val notificationInstanceId: String = "",
 )

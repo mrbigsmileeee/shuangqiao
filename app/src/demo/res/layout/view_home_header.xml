@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:paddingTop="@dimen/home_header_padding_top" android:paddingBottom="@dimen/home_header_padding_bottom">
+    <LinearLayout android:id="@+id/connectionStatusCard" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="@dimen/home_status_card_min_height"
+        android:background="@drawable/bg_surface_card"
+        android:padding="@dimen/home_card_padding" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <FrameLayout android:id="@+id/connectionStatusBadge" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_status_neutral"
+                android:importantForAccessibility="no">
+                <ImageView android:id="@+id/connectionStatusIcon" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:padding="12dp"
+                    android:src="@drawable/ic_status_idle" android:importantForAccessibility="no" />
+                <ImageView android:id="@+id/connectionStatusRing" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:src="@drawable/ic_status_busy_ring"
+                    android:visibility="gone" android:importantForAccessibility="no" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="14dp">
+                <TextView android:id="@+id/statusText" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/initial_state" android:textSize="22sp"
+                    android:fontFamily="sans-serif-medium" android:textColor="@color/text_primary" android:accessibilityLiveRegion="polite" />
+                <TextView android:id="@+id/statusSubline" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="13sp"
+                    android:textColor="@color/text_secondary" android:visibility="gone" />
+                <TextView android:id="@+id/selectedDeviceText" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="4dp" android:maxLines="1"
+                    android:ellipsize="end" android:text="@string/no_device_selected" android:textColor="@color/text_secondary" android:textSize="13sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/statusPill" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:paddingStart="12dp" android:paddingEnd="12dp"
+                android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/bg_status_pill"
+                android:textSize="12sp" android:fontFamily="sans-serif-medium" android:textColor="@color/text_secondary"
+                android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+        <TextView android:id="@+id/connectionGuidanceText" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minLines="2" android:layout_marginTop="14dp"
+            android:textColor="@color/text_body" android:textSize="14sp" android:lineSpacingExtra="3dp" />
+        <LinearLayout android:id="@+id/connectionActionRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <Button android:id="@+id/primaryActionButton" style="@style/Widget.Shuangqiao.Button.Primary"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="12dp"
+                    android:maxLines="2" android:text="@string/try_connection" />
+                <LinearLayout android:id="@+id/deviceSelector"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:minHeight="56dp" android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_spinner_capsule"
+                    android:orientation="horizontal" android:gravity="center"
+                    android:paddingStart="40dp" android:paddingEnd="8dp" android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:clickable="true" android:focusable="true"
+                    android:contentDescription="@string/select_device">
+                    <TextView android:id="@+id/deviceSelectorText" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+                        android:text="@string/select_device" android:textSize="14sp"
+                        android:fontFamily="sans-serif-medium" android:textColor="@color/spinner_text" />
+                    <ImageView android:id="@+id/deviceSelectorArrow" android:layout_width="20dp"
+                        android:layout_height="20dp" android:layout_marginStart="16sp"
+                        android:src="@drawable/ic_spinner_arrow_selector"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
+            </LinearLayout>
+            <TextView android:id="@+id/connectionActionNote" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="18dp" android:layout_marginTop="8dp"
+                android:textSize="13sp" android:textColor="@color/text_secondary"
+                android:text="@string/home_help_note" android:visibility="invisible" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/latestOtpCard" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="@dimen/home_latest_otp_min_height"
+        android:layout_marginTop="@dimen/home_card_spacing"
+        android:background="@drawable/bg_otp_card" android:padding="@dimen/home_card_padding" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/latestOtpSourceText" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="12dp"
+                android:text="@string/latest_otp_title" android:textSize="13sp"
+                android:fontFamily="sans-serif-medium" android:textColor="@color/on_primary_container" />
+            <ImageView android:id="@+id/otpMascot" android:layout_width="64dp" android:layout_height="64dp"
+                android:src="@drawable/ic_mascot_idle" android:scaleType="fitCenter"
+                android:contentDescription="@string/mascot_waiting" android:importantForAccessibility="yes" />
+        </LinearLayout>
+        <TextView android:id="@+id/latestOtpCodeText" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/no_otp_yet"
+            android:textSize="20sp" android:fontFamily="sans-serif-medium" android:textColor="@color/on_primary_container"
+            android:textIsSelectable="false" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/latestOtpCountdownText" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="12dp"
+                android:text="@string/auto_copy_hint" android:textColor="@color/on_primary_container" android:textSize="12sp" />
+            <Button android:id="@+id/latestOtpCopyButton" style="@style/Widget.Shuangqiao.Button.Primary"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="80dp"
+                android:minHeight="48dp" android:maxLines="2"
+                android:enabled="false" android:text="@string/copy_otp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/home_history_section_margin_top">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/home_history_title" android:textSize="18sp" android:textColor="@color/text_primary"
+            android:fontFamily="sans-serif-medium" />
+        <Button android:id="@+id/clearHistoryButton" style="@style/Widget.Shuangqiao.Button.Text"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:maxLines="1" android:ellipsize="end"
+            android:text="@string/clear_history"
+            android:contentDescription="@string/clear_history_title" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/searchRow" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:layout_marginBottom="20dp"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:background="@drawable/bg_search_field">
+        <ImageView android:id="@+id/searchIcon" android:layout_width="20dp" android:layout_height="20dp"
+            android:layout_marginStart="14dp" android:layout_marginEnd="2dp"
+            android:src="@drawable/ic_search" android:importantForAccessibility="no" />
+        <EditText android:id="@+id/searchInput" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:minHeight="48dp" android:background="@null"
+            android:hint="@string/history_search_hint" android:inputType="text"
+            android:imeOptions="actionSearch" android:singleLine="true" android:maxLines="1"
+            android:paddingStart="10dp" android:paddingEnd="8dp" android:paddingTop="8dp"
+            android:paddingBottom="8dp" android:textSize="14sp" android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary" android:importantForAutofill="no" />
+        <Button android:id="@+id/searchClearButton" style="@style/Widget.Shuangqiao.Button.Text"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:minWidth="0dp" android:maxLines="1"
+            android:layout_marginEnd="4dp" android:text="@string/history_search_clear"
+            android:visibility="gone" />
+    </LinearLayout>
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:scrollbars="none" android:fillViewport="false" android:clipToPadding="false">
+        <LinearLayout android:id="@+id/filterRow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingTop="4dp" android:paddingBottom="12dp">
+            <Button android:id="@+id/filterOtpButton" style="@style/Widget.Shuangqiao.Chip"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_otp" />
+            <LinearLayout android:id="@+id/filterDynamicArea" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:orientation="horizontal" />
+        </LinearLayout>
+    </HorizontalScrollView>
+    <LinearLayout android:id="@+id/historyEmptyMessage" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center"
+        android:padding="@dimen/home_empty_padding" android:layout_marginBottom="8dp" android:background="@drawable/bg_surface_card">
+        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/ic_history_empty"
+            android:tint="@color/text_secondary" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/historyEmptyText" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/home_history_empty" android:textColor="@color/text_body" android:textSize="14sp"
+            android:gravity="center" android:layout_marginTop="12dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/home_history_empty_detail"
+            android:textColor="@color/text_secondary" android:textSize="12sp" android:gravity="center" android:layout_marginTop="4dp" />
+    </LinearLayout>
+</LinearLayout>

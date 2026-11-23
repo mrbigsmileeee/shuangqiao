@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/bg_spinner_capsule" />
+    <item android:gravity="end|center_vertical" android:width="20dp" android:height="20dp"
+        android:drawable="@drawable/ic_spinner_arrow_selector" />
+</layer-list>

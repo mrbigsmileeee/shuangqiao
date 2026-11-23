@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 双桥启动器图标前景 v2：海獭头部（宽口鼻浅色块+宽鼻+小贴耳）居中 + 验证码卡片 + 复制徽章 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#8A7259" android:pathData="M38.6,36a2.4,2.4 0 1 0 4.8,0 a2.4,2.4 0 1 0 -4.8,0Z" />
+    <path android:fillColor="#8A7259" android:pathData="M64.6,36a2.4,2.4 0 1 0 4.8,0 a2.4,2.4 0 1 0 -4.8,0Z" />
+    <path android:fillColor="#8A7259" android:pathData="M41,38a13,10.5 0 1 0 26,0 a13,10.5 0 1 0 -26,0Z" />
+    <path android:fillColor="#F6F1E7" android:pathData="M45,43a9,6.5 0 1 0 18,0 a9,6.5 0 1 0 -18,0Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#C9B89A" android:strokeWidth="0.8" android:strokeLineCap="round" android:pathData="M47,40.4L42.5,39.6" />
+    <path android:fillColor="#00000000" android:strokeColor="#C9B89A" android:strokeWidth="0.8" android:strokeLineCap="round" android:pathData="M47,41.6L42.5,42.2" />
+    <path android:fillColor="#00000000" android:strokeColor="#C9B89A" android:strokeWidth="0.8" android:strokeLineCap="round" android:pathData="M61,40.4L65.5,39.6" />
+    <path android:fillColor="#00000000" android:strokeColor="#C9B89A" android:strokeWidth="0.8" android:strokeLineCap="round" android:pathData="M61,41.6L65.5,42.2" />
+    <path android:fillColor="#EE9A88" android:pathData="M43.9,41a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0Z" />
+    <path android:fillColor="#EE9A88" android:pathData="M60.9,41a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0Z" />
+    <path android:fillColor="#3A3229" android:pathData="M46.6,35a1.9,1.9 0 1 0 3.8,0 a1.9,1.9 0 1 0 -3.8,0Z" />
+    <path android:fillColor="#3A3229" android:pathData="M57.6,35a1.9,1.9 0 1 0 3.8,0 a1.9,1.9 0 1 0 -3.8,0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48.25,34.4a0.75,0.75 0 1 0 1.5,0 a0.75,0.75 0 1 0 -1.5,0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M59.25,34.4a0.75,0.75 0 1 0 1.5,0 a0.75,0.75 0 1 0 -1.5,0Z" />
+    <path android:fillColor="#3A3229" android:pathData="M51.0,39a3.0,1.9 0 1 0 6.0,0 a3.0,1.9 0 1 0 -6.0,0Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#3A3229" android:strokeWidth="1.2" android:strokeLineCap="round" android:pathData="M54,40L54,44" />
+    <path android:fillColor="#3E3D39" android:pathData="M36,55h36a7,7 0 0 1 7,7v12a7,7 0 0 1 -7,7h-36a7,7 0 0 1 -7,-7v-12a7,7 0 0 1 7,-7Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M33.2,60h3.1a2.2,2.2 0 0 1 2.2,2.2v7.6a2.2,2.2 0 0 1 -2.2,2.2h-3.1a2.2,2.2 0 0 1 -2.2,-2.2v-7.6a2.2,2.2 0 0 1 2.2,-2.2Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M41.95,60h3.1a2.2,2.2 0 0 1 2.2,2.2v7.6a2.2,2.2 0 0 1 -2.2,2.2h-3.1a2.2,2.2 0 0 1 -2.2,-2.2v-7.6a2.2,2.2 0 0 1 2.2,-2.2Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M50.7,60h3.1a2.2,2.2 0 0 1 2.2,2.2v7.6a2.2,2.2 0 0 1 -2.2,2.2h-3.1a2.2,2.2 0 0 1 -2.2,-2.2v-7.6a2.2,2.2 0 0 1 2.2,-2.2Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M59.45,60h3.1a2.2,2.2 0 0 1 2.2,2.2v7.6a2.2,2.2 0 0 1 -2.2,2.2h-3.1a2.2,2.2 0 0 1 -2.2,-2.2v-7.6a2.2,2.2 0 0 1 2.2,-2.2Z" />
+    <path android:fillColor="#1D9E75" android:pathData="M65,72a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M67.8,72.2L70.4,75.0L75.6,69.2" />
+</vector>

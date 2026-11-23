@@ -36,6 +36,21 @@ class OtpExtractorTest {
     }
 
     @Test
+    fun `handles source text with leading and trailing whitespace`() {
+        assertEquals("123456", OtpExtractor.extract("  验证码123456  "))
+    }
+
+    @Test
+    fun `handles a code at the very end of a padded text`() {
+        assertEquals("123456", OtpExtractor.extract("   验证码 123456      "))
+    }
+
+    @Test
+    fun `handles newline padded notification text`() {
+        assertEquals("654321", OtpExtractor.extract("\n 验证码：654321 \n"))
+    }
+
+    @Test
     fun `does not treat a number embedded in a longer run as a code`() {
         // 1234567890 is 10 contiguous digits: no 4-8 standalone run and no alpha code with a digit.
         assertNull(OtpExtractor.extract("Reference 1234567890 is here"))
@@ -90,5 +105,35 @@ class OtpExtractorTest {
     fun `suppresses an eleven digit phone number`() {
         // An 11-digit run forms no standalone 4-8 candidate, so it is not mistaken for an OTP.
         assertNull(OtpExtractor.extract("拨打 13800138000 咨询"))
+    }
+
+    @Test
+    fun `extracts a four digit code starting with nineteen like 1942`() {
+        // Regresses the 豆瓣 (Douban) SMS bug: "1942" was wrongly suppressed because the 19xx
+        // "year" penalty fired even though 验证码 was present (rework: OTP extraction hardening).
+        assertEquals("1942", OtpExtractor.extract("您的登录验证码是：1942，20分钟内有效，请勿泄露"))
+    }
+
+    @Test
+    fun `extracts a douban style sms code 1942`() {
+        assertEquals("1942", OtpExtractor.extract("【豆瓣网】登录验证码：1942，20分钟内有效"))
+    }
+
+    @Test
+    fun `extracts a four digit code starting with twenty like 2048 near a code keyword`() {
+        assertEquals("2048", OtpExtractor.extract("Your code is 2048, valid 10 minutes"))
+    }
+
+    @Test
+    fun `still suppresses a four digit year without a strong otp keyword`() {
+        // 2026 with only weak context (有效期/年 are negative) must remain suppressed.
+        assertNull(OtpExtractor.extract("有效期至 2026 年"))
+    }
+
+    @Test
+    fun `suppresses a four digit year sitting next to a weak keyword like 验证`() {
+        // The year penalty must still apply when the nearby keyword is weak (验证, not 验证码/code/otp),
+        // so a date-like value is not mistaken for an OTP.
+        assertNull(OtpExtractor.extract("请于 2026 前完成验证"))
     }
 }

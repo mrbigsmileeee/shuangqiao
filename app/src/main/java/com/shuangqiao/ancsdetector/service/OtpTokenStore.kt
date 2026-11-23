@@ -34,6 +34,14 @@ class OtpTokenRegistry(
         return entry.code
     }
 
+    /** 非消费式有效性检查：token 存在且未过期则返回 true，不改动映射。 */
+    @Synchronized
+    fun isValid(token: String): Boolean {
+        purgeExpired()
+        val entry = mapping[token] ?: return false
+        return entry.expiresAt > clock.nowMillis()
+    }
+
     @Synchronized
     fun remove(token: String) {
         mapping.remove(token)
@@ -64,6 +72,7 @@ object OtpTokenStore {
 
     fun put(token: String, code: String) = registry.put(token, code)
     fun consume(token: String): String? = registry.consume(token)
+    fun isValid(token: String): Boolean = registry.isValid(token)
     fun remove(token: String) = registry.remove(token)
     fun clearAll() = registry.clearAll()
 }

@@ -18,12 +18,13 @@ class ResolvedNotificationDispatcher(
     private val recordStep: (ResolvedAncsNotification) -> Unit,
     private val copyStep: (String) -> Unit,
     private val notifyStep: (ResolvedAncsNotification) -> Unit,
+    private val shouldCopyOtp: () -> Boolean = { true },
     private val onFailure: (DispatchStep, Throwable) -> Unit = { _, _ -> },
 ) {
     fun dispatch(resolved: ResolvedAncsNotification) {
         runStep(DispatchStep.RECORD) { recordStep(resolved) }
         resolved.otp?.let { otp ->
-            runStep(DispatchStep.COPY) { copyStep(otp) }
+            if (shouldCopyOtp()) runStep(DispatchStep.COPY) { copyStep(otp) }
         }
         runStep(DispatchStep.NOTIFY) { notifyStep(resolved) }
     }

@@ -101,6 +101,96 @@ class AncsAttributeFetcherTest {
     }
 
     @Test
+    fun `live event during subscription is queued until ready and resolved`() {
+        val h = Harness()
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 321))
+        assertEquals(0, h.sender.records.size)
+        h.fetcher.setReady(true)
+        assertEquals(1, h.sender.records.size)
+        assertEquals(321L, h.sender.lastUid())
+        h.fetcher.onDataSourceFragment(response(321, smsApp, "code 123456"))
+        assertEquals(1, h.resolved.size)
+        assertEquals("123456", h.resolved.single().otp)
+    }
+
+    @Test
+    fun `removed or old history during subscription is not requested`() {
+        val h = Harness()
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 321))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_REMOVED, 321))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 322, preExisting = true))
+        h.fetcher.setReady(true)
+        assertEquals(0, h.sender.records.size)
+    }
+
+    @Test
+    fun `teardown clears events queued before ready`() {
+        val h = Harness()
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 321))
+        h.fetcher.setReady(false)
+        h.fetcher.setReady(true)
+        assertEquals(0, h.sender.records.size)
+    }
+    @Test
+    fun `same uid across sessions receives a fresh instance identity`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 123456"))
+        h.fetcher.setReady(false)
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 654321"))
+        assertEquals(2, h.resolved.size)
+        assertTrue(h.resolved[0].notificationInstanceId.isNotBlank())
+        assertTrue(h.resolved[0].notificationInstanceId != h.resolved[1].notificationInstanceId)
+    }
+
+    @Test
+    fun `same uid after removal in one session is a new notification instance`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 123456"))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_REMOVED, 7))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 654321"))
+        assertEquals(2, h.resolved.size)
+        assertTrue(h.resolved[0].notificationInstanceId != h.resolved[1].notificationInstanceId)
+    }
+
+    @Test
+    fun `removed in-flight uid can be readded without dropping the new notification`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_REMOVED, 7))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 123456"))
+        assertEquals(0, h.resolved.size)
+        assertEquals(2, h.sender.records.size)
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 654321"))
+        assertEquals(1, h.resolved.size)
+        assertEquals("654321", h.resolved.single().otp)
+    }
+    @Test
+    fun `timed out removed uid is not reused on the same poisoned session`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_REMOVED, 7))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 7))
+        assertEquals(1, h.sender.records.size)
+        h.scheduler.fireLast()
+        assertEquals(1, h.rebuilds.size)
+        assertEquals(1, h.sender.records.size)
+        // Old fragments and new events cannot be processed until the replacement session is ready.
+        h.fetcher.onDataSourceFragment(response(7, smsApp, "code 123456"))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 8))
+        assertEquals(0, h.resolved.size)
+        assertEquals(1, h.sender.records.size)
+    }
+    @Test
     fun `keeps a single request in flight and sends the next only after a response`() {
         val h = Harness()
         h.fetcher.setReady(true)
@@ -166,7 +256,7 @@ class AncsAttributeFetcherTest {
     }
 
     @Test
-    fun `timeout abandons the in flight request and triggers session rebuild`() {
+    fun `timeout with a non empty queue skips the timed out uid and pumps the next`() {
         val h = Harness()
         h.fetcher.setReady(true)
         h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 1))
@@ -175,10 +265,52 @@ class AncsAttributeFetcherTest {
 
         h.scheduler.fireLast() // in-flight timeout fires
 
-        // Rewrite C: rebuild is requested; the queue is NOT advanced on the same GATT.
+        // Narrowed blast radius: the queue survives; uid1 is skipped and uid2 is pumped.
+        assertEquals(0, h.rebuilds.size)
+        assertEquals(2, h.sender.records.size)
+        assertEquals(2, h.sender.lastUid())
+        assertEquals(0, h.resolved.size)
+
+        // The next UID is fetchable and resolves on the same session.
+        h.fetcher.onDataSourceFragment(response(2, smsApp, "code 654321"))
+        assertEquals(1, h.resolved.size)
+        assertEquals(2L, h.resolved[0].notificationUid)
+        assertEquals("654321", h.resolved[0].otp)
+    }
+
+    @Test
+    fun `timeout with an empty queue still triggers session rebuild`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 1))
+        assertEquals(1, h.sender.records.size) // uid1 in flight, queue now empty
+
+        h.scheduler.fireLast() // in-flight timeout fires
+
+        // Nothing left to salvage: the stall likely means the whole link is dead, rebuild.
         assertEquals(1, h.rebuilds.size)
         assertEquals(1, h.sender.records.size)
         assertEquals(0, h.resolved.size)
+    }
+
+    @Test
+    fun `timeout clears a stale dirty flag so the next uid is not re fetched`() {
+        val h = Harness()
+        h.fetcher.setReady(true)
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 1))
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_MODIFIED, 1)) // dirty while in flight
+        h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, 2))
+        assertEquals(1, h.sender.records.size) // uid1 in flight, uid2 queued
+
+        h.scheduler.fireLast() // timeout skips uid1 and must not leak dirty onto uid2
+
+        assertEquals(2, h.sender.records.size)
+        assertEquals(2, h.sender.lastUid()) // uid2 pumped without a stale re-fetch of uid1
+        assertEquals(0, h.rebuilds.size)
+
+        h.fetcher.onDataSourceFragment(response(2, smsApp, "code 654321"))
+        assertEquals(1, h.resolved.size)
+        assertEquals(2, h.sender.records.size) // uid2 fetched exactly once
     }
 
     @Test
@@ -222,22 +354,22 @@ class AncsAttributeFetcherTest {
     fun `drops oldest pending when queue exceeds capacity`() {
         val h = Harness()
         h.fetcher.setReady(true)
-        // uid0 goes in flight; 1..40 enqueued. Capacity 32 -> queue keeps uids 9..40, drops 1..8.
-        for (uid in 0..40) {
+        // uid0 goes in flight; 1..80 enqueued. Capacity 64 -> queue keeps uids 17..80, drops 1..16.
+        for (uid in 0..80) {
             h.fetcher.onNotification(event(AncsProtocol.EVENT_ID_ADDED, uid.toLong()))
         }
         // Deliver responses for every uid; only requested ones resolve (strays ignored).
-        for (uid in 0..40) {
+        for (uid in 0..80) {
             h.fetcher.onDataSourceFragment(response(uid.toLong(), smsApp, "code $uid"))
         }
 
-        // Resolved: uid0 + uids 9..40 = 33. uids 1..8 were dropped (never requested).
-        assertEquals(33, h.resolved.size)
+        // Resolved: uid0 + uids 17..80 = 65. uids 1..16 were dropped (never requested).
+        assertEquals(65, h.resolved.size)
         val resolvedUids = h.resolved.map { it.notificationUid }.toSet()
-        for (dropped in 1..8) {
+        for (dropped in 1..16) {
             assertFalse("uid $dropped should have been dropped", dropped.toLong() in resolvedUids)
         }
-        for (kept in 9..40) {
+        for (kept in 17..80) {
             assertTrue("uid $kept should be kept", kept.toLong() in resolvedUids)
         }
         assertEquals(0L, h.resolved[0].notificationUid)

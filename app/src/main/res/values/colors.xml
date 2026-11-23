@@ -1,0 +1,44 @@
+<resources>
+    <color name="app_background">#F7F8FC</color>
+    <color name="status_bar_color">#F7F8FC</color>
+    <color name="navigation_bar_color">#F7F8FC</color>
+    <color name="text_primary">#1A1C20</color>
+    <color name="text_body">#424955</color>
+    <color name="text_secondary">#596273</color>
+    <color name="text_on_surface">#424955</color>
+    <color name="card_background">#FFFFFF</color>
+    <color name="card_stroke">#DEE4EE</color>
+    <color name="surface_container">#EDF1F8</color>
+    <color name="brand_accent">#4F7FFF</color>
+    <color name="primary">#2855D9</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#E5EDFF</color>
+    <color name="on_primary_container">#173877</color>
+    <color name="outline">#D8DFEB</color>
+    <color name="button_fill">#EDF1F8</color>
+    <color name="button_stroke">#DEE4EE</color>
+    <color name="button_text">#263754</color>
+    <color name="otp_card_background">#E5EDFF</color>
+    <color name="otp_card_stroke">#E5EDFF</color>
+    <color name="disabled_container">#E6E9EF</color>
+    <color name="disabled_text">#687180</color>
+    <color name="ripple_color">#182855D9</color>
+    <color name="scrollbar_thumb">#B08FA3BB</color>
+    <color name="scrollbar_track">#E8EDF5</color>
+    <color name="attention_container">#FFF0E6</color>
+    <color name="on_attention_container">#823F18</color>
+    <!-- Material 错误色系，用于行内「删除」圆形按钮（与既有 #E5484D 同色相、更贴近 Material 3 error） -->
+    <color name="action_destructive">#E5484D</color>
+    <color name="on_action_destructive">#FFFFFF</color>
+
+    <!-- In-app otter palette mirrors launcher artwork (ic_launcher_foreground v2) exactly:
+         body #8A7259 / muzzle #F6F1E7 / blush #EE9A88 / eye-nose-stroke #3A3229 / whiskers #C9B89A. -->
+    <color name="otter_body">#8A7259</color>
+    <color name="otter_body_dark">#6F5A46</color>
+    <color name="otter_cream">#F6F1E7</color>
+    <color name="otter_blush">#EE9A88</color>
+    <color name="otter_eye">#3A3229</color>
+    <color name="otter_nose">#3A3229</color>
+    <color name="otter_stroke">#3A3229</color>
+    <color name="otter_star">#F4C84B</color>
+</resources>

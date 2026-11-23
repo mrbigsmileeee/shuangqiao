@@ -38,6 +38,18 @@ class OtpCardStateTest {
     }
 
     @Test
+    fun `disabled automatic copy keeps latest code active and manually copyable`() {
+        val state = cardState(
+            record = record(),
+            clipboardState = ClipboardCopyState.Idle,
+            nowMillis = BASE_TIME,
+            autoCopyEnabled = false,
+        )
+
+        assertEquals(OtpCardState.Available(record(), 120), state)
+    }
+
+    @Test
     fun `active clipboard for a different otp does not activate latest card`() {
         val state = cardState(
             record = record(),

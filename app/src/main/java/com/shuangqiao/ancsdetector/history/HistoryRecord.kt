@@ -18,6 +18,7 @@ data class HistoryRecord(
     val body: String,
     val otp: String?,
     val timestampMillis: Long,
+    val pinned: Boolean = false,
     val id: String = UUID.randomUUID().toString(),
     val kind: HistoryKind = HistoryKind.fromOtp(otp),
 )

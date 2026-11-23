@@ -1,54 +1,45 @@
 package com.shuangqiao.ancsdetector.service
 
+import com.shuangqiao.ancsdetector.R
 import com.shuangqiao.ancsdetector.bluetooth.AncsConnectionState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ConnectionNotificationContentTest {
     @Test
-    fun `notification text exposes only connection state`() {
+    fun `every connection state maps to its own notification string resource`() {
         val samples = listOf(
-            AncsConnectionState.Idle to "等待连接",
-            AncsConnectionState.Connecting to "正在连接",
-            AncsConnectionState.DiscoveringServices to "正在发现服务",
-            AncsConnectionState.Subscribing to "正在订阅通知",
-            AncsConnectionState.Ready to "已连接",
-            AncsConnectionState.BluetoothOff to "蓝牙已关闭",
-            AncsConnectionState.PermissionRequired to "需要附近设备权限",
-            AncsConnectionState.WaitingToRetry(2, 2_000) to "等待重连",
-            AncsConnectionState.ReconnectPaused to "连接遇到困难",
-            AncsConnectionState.Failed("secret detail") to "连接失败",
-            AncsConnectionState.Disconnected("secret detail") to "已断开",
+            AncsConnectionState.Idle to R.string.notification_state_idle,
+            AncsConnectionState.Connecting to R.string.notification_state_connecting,
+            AncsConnectionState.DiscoveringServices to R.string.notification_state_discovering_services,
+            AncsConnectionState.Subscribing to R.string.notification_state_subscribing,
+            AncsConnectionState.Ready to R.string.notification_state_ready,
+            AncsConnectionState.BluetoothOff to R.string.notification_state_bluetooth_off,
+            AncsConnectionState.PermissionRequired to R.string.notification_state_permission_required,
+            AncsConnectionState.WaitingToRetry(2, 2_000) to R.string.notification_state_waiting_to_retry,
+            AncsConnectionState.ReconnectPaused to R.string.notification_state_reconnect_paused,
+            AncsConnectionState.Failed("secret detail") to R.string.notification_state_failed,
+            AncsConnectionState.Disconnected("secret detail") to R.string.notification_state_disconnected,
+            AncsConnectionState.PairingFailed to R.string.notification_state_pairing_failed,
+            AncsConnectionState.PairingNeedsVerification to
+                R.string.notification_state_pairing_needs_verification,
         )
 
-        samples.forEach { (state, expectedText) ->
-            assertEquals("双机验证码", ConnectionNotificationContent.title(state))
-            assertEquals(expectedText, ConnectionNotificationContent.text(state))
+        assertEquals(13, samples.map { it.second }.toSet().size)
+        samples.forEach { (state, expectedRes) ->
+            assertEquals(expectedRes, ConnectionNotificationContent.textRes(state))
         }
     }
 
     @Test
-    fun `notification content never includes device or payload details`() {
-        val forbidden = listOf(
-            "iPhone",
-            "AA:BB:CC:DD:EE:FF",
-            "验证码",
-            "123456",
-            "secret detail",
+    fun `notification text ignores payload details carried by the state`() {
+        assertEquals(
+            ConnectionNotificationContent.textRes(AncsConnectionState.Failed("secret detail")),
+            ConnectionNotificationContent.textRes(AncsConnectionState.Failed("AA:BB:CC:DD:EE:FF")),
         )
-
-        val content = listOf(
-            AncsConnectionState.Ready,
-            AncsConnectionState.ReconnectPaused,
-            AncsConnectionState.Failed("secret detail"),
-            AncsConnectionState.Disconnected("AA:BB:CC:DD:EE:FF"),
-        ).map { state ->
-            ConnectionNotificationContent.text(state)
-        }.joinToString(" ")
-
-        forbidden.forEach { value ->
-            assertFalse("content leaked $value", content.contains(value, ignoreCase = true))
-        }
+        assertEquals(
+            ConnectionNotificationContent.textRes(AncsConnectionState.Disconnected("secret detail")),
+            ConnectionNotificationContent.textRes(AncsConnectionState.Disconnected("")),
+        )
     }
 }

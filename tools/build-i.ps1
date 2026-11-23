@@ -1,6 +1,7 @@
 param(
-    [ValidateSet("test", "build", "verify", "release")]
-    [string]$Task = "verify"
+    [ValidateSet("test", "build", "verify", "release", "demo", "expb", "androidTest")]
+    [string]$Task = "verify",
+    [string]$TestFilter = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,9 +48,15 @@ $gradleTasks = @(
         "build" { ':app:assembleDebug' }
         "verify" { ':app:testDebugUnitTest'; ':app:lintDebug'; ':app:assembleDebug' }
         "release" { ':app:assembleRelease' }
+        "demo" { ':app:assembleDemo' }
+        "expb" { ':app:assembleExpb' }
+        "androidTest" { ':app:assembleDebug'; ':app:assembleDebugAndroidTest' }
     }
 )
 $gradleArgs = @('-p', $projectRoot) + $gradleTasks + @('--warning-mode', 'none')
+if ($TestFilter -ne "") {
+    $gradleArgs += @('--tests', $TestFilter)
+}
 
 & $gradle @gradleArgs
 exit $LASTEXITCODE

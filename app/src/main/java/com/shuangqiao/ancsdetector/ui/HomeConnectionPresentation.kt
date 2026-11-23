@@ -30,7 +30,15 @@ data class HomeConnectionPresentation(
             R.string.home_guidance_pairing_failed,
             HomeConnectionTone.ATTENTION,
         )
-        private val presentations = listOf(repair, setup, ready, connecting, retrying, bluetoothOff, permission, failed, disconnected, idle, pairingFailed)
+        private val pairingNeedsVerification = HomeConnectionPresentation(
+            R.string.home_state_pairing_needs_verification,
+            R.string.home_guidance_pairing_needs_verification,
+            HomeConnectionTone.ATTENTION,
+        )
+        private val presentations = listOf(
+            repair, setup, ready, connecting, retrying, bluetoothOff,
+            permission, failed, disconnected, idle, pairingFailed, pairingNeedsVerification,
+        )
 
         // The renderer resolves these resource ids in the active locale and measures the tallest
         // resolved case, reserving height rather than clipping large text or shifting cards when
@@ -52,6 +60,7 @@ data class HomeConnectionPresentation(
                 AncsConnectionState.ReconnectPaused, is AncsConnectionState.Failed -> failed
                 is AncsConnectionState.Disconnected -> disconnected
                 AncsConnectionState.PairingFailed -> pairingFailed
+                AncsConnectionState.PairingNeedsVerification -> pairingNeedsVerification
                 AncsConnectionState.Idle -> idle
             }
         }

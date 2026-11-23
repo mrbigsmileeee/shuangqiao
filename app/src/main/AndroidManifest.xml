@@ -14,16 +14,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".ShuangqiaoApp"
         android:allowBackup="false"
-        android:label="@string/app_name"
+        android:forceDarkAllowed="false"
+        android:label="${appLabel}"
         android:supportsRtl="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Shuangqiao">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -39,6 +44,17 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.shuangqiao.ancsdetector.action.COPY_OTP" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 开机/更新后按持久化意图自动恢复连接；exported=true 为接收系统广播所必需。 -->
+        <receiver
+            android:name=".startup.BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

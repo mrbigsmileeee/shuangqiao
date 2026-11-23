@@ -7,6 +7,13 @@ enum class ConnectionAction {
     SetupIphone,
     RetryConnection,
     RePair,
+
+    /**
+     * 「配对状态需要核对」态的专用动作：只打开系统蓝牙设置让用户核对/重新配对，
+     * **不清除 App 记住的设备**——BOND_BONDED 后要凭记住的地址做身份匹配自动接回
+     * （与 [RePair] 的 clearRememberedDeviceForRepair 行为刻意区分，Codex 设计②）。
+     */
+    CheckPairing,
 }
 
 data class ConnectionControls(
@@ -82,6 +89,14 @@ object ConnectionUiPolicy {
             secondaryAction = null,
             disconnectVisible = false,
         )
+
+        // Codex 设计②：配对记录消失（BOND_NONE 已定性）时主按钮走「检查配对」，
+        // 不清除记忆——恢复配对后由服务凭地址自动接回。
+        AncsConnectionState.PairingNeedsVerification -> ConnectionControls(
+            primaryAction = ConnectionAction.CheckPairing,
+            secondaryAction = null,
+            disconnectVisible = false,
+        )
     }
 
     /**
@@ -109,6 +124,14 @@ object ConnectionUiPolicy {
         )
 
         is DeviceSetupState.Configured -> when (connectionState) {
+            // 核对终态不能用「重试」表达：配对还在不在尚未确认，重试＝盲连。
+            // 用户在这里只有「检查配对」这一个出口（Codex 复审 P1-3）。
+            AncsConnectionState.PairingNeedsVerification -> ConnectionControlBar(
+                retryEnabled = false,
+                disconnectEnabled = false,
+                deviceSelectorEnabled = true,
+            )
+
             AncsConnectionState.Idle,
             AncsConnectionState.ReconnectPaused,
             is AncsConnectionState.Failed,

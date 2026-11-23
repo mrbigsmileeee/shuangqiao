@@ -14,13 +14,29 @@ class HistoryStore(private val clock: Clock) {
         when (filter) {
             HistoryFilter.ALL -> true
             HistoryFilter.OTP -> record.otp != null
+            HistoryFilter.SMS -> record.appIdentifier == HistorySourceResolver.MOBILE_SMS_APP_IDENTIFIER
             HistoryFilter.WECHAT -> record.appIdentifier == HistorySourceResolver.WECHAT_APP_IDENTIFIER
             HistoryFilter.QQ -> record.appIdentifier == HistorySourceResolver.QQ_APP_IDENTIFIER
         }
     }
 
     @Synchronized
-    fun latestOtp(): HistoryRecord? = snapshot().firstOrNull { it.otp != null }
+    fun latestOtp(): HistoryRecord? = snapshot()
+        .filter { it.otp != null }
+        .maxByOrNull { it.timestampMillis }
+
+    @Synchronized
+    fun delete(id: String) {
+        recordsById.remove(id)
+        normalize()
+    }
+
+    @Synchronized
+    fun setPinned(id: String, pinned: Boolean) {
+        val existing = recordsById[id] ?: return
+        recordsById[id] = existing.copy(pinned = pinned)
+        normalize()
+    }
 
     @Synchronized
     fun snapshot(): List<HistoryRecord> {
@@ -33,6 +49,12 @@ class HistoryStore(private val clock: Clock) {
         recordsById.clear()
         records.forEach { recordsById[it.id] = it }
         normalize()
+    }
+
+    /** 清空全部历史记录。 */
+    @Synchronized
+    fun clearAll() {
+        recordsById.clear()
     }
 
     private fun normalize() {
@@ -52,7 +74,8 @@ class HistoryStore(private val clock: Clock) {
         const val MAX_RECORDS = 50
         const val RETENTION_MILLIS = 3L * 24L * 60L * 60L * 1_000L
 
-        private val RECORD_ORDER = compareByDescending<HistoryRecord> { it.timestampMillis }
+        private val RECORD_ORDER = compareByDescending<HistoryRecord> { it.pinned }
+            .thenByDescending { it.timestampMillis }
             .thenByDescending { it.id }
     }
 }

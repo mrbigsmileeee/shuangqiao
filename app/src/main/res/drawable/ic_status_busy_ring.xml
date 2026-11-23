@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-quarter ring shown while the app is connecting or waiting to retry.
+     Rotated by the activity so a stalled-looking screen reads as "still working". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M39,24 A15,15 0 1 1 24,9"
+        android:strokeColor="@color/brand_accent"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

@@ -2,7 +2,6 @@ package com.shuangqiao.ancsdetector.bluetooth
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
-import com.shuangqiao.ancsdetector.selfcheck.ConnectionSelfCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +45,15 @@ class AncsGattClientTest {
     }
 
     @Test
+    fun `missing subscription plan cannot declare a bonded device ready`() {
+        val outcome = AncsGattClient.classifyDescriptorWrite(
+            status = BluetoothGatt.GATT_SUCCESS,
+            subscriptionComplete = null,
+            bondState = BluetoothDevice.BOND_BONDED,
+        )
+        assertEquals(DescriptorWriteOutcome.GenericFailure, outcome)
+    }
+    @Test
     fun `subscription complete with a verified bond is Ready`() {
         assertEquals(
             DescriptorWriteOutcome.Ready,
@@ -82,28 +90,58 @@ class AncsGattClientTest {
     }
 
     @Test
-    fun `peer termination shortly after Ready is a pairing failure`() {
-        val ready = System.currentTimeMillis() - 1_000L
-        assertTrue(AncsGattClient.isPeerTerminatedPairingFailure(19, ready))
-    }
-
-    @Test
-    fun `peer termination long after Ready is not a pairing failure`() {
-        val ready = System.currentTimeMillis() - (ConnectionSelfCheck.PEER_USER_WINDOW_MILLIS + 1_000L)
-        assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(19, ready))
-    }
-
-    @Test
-    fun `peer termination with no prior Ready is not a pairing failure`() {
+    fun `remote termination with an existing bond is not a pairing failure`() {
+        assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(19, BluetoothDevice.BOND_BONDED))
+        assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(19, BluetoothDevice.BOND_BONDING))
         assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(19, null))
     }
 
     @Test
-    fun `a non peer termination status is never a pairing failure`() {
-        val ready = System.currentTimeMillis() - 1_000L
-        assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(8, ready))
+    fun `remote termination with a missing bond is a pairing failure`() {
+        assertTrue(AncsGattClient.isPeerTerminatedPairingFailure(19, BluetoothDevice.BOND_NONE))
     }
 
+    @Test
+    fun `other failure status is not peer termination pairing failure`() {
+        assertFalse(AncsGattClient.isPeerTerminatedPairingFailure(8, BluetoothDevice.BOND_NONE))
+    }
+    @Test
+    fun `active service change requests only one recovery for the current session`() {
+        var active = true
+        var recoveries = 0
+        val pending = mutableListOf<() -> Unit>()
+        repeat(2) {
+            AncsGattClient.scheduleServiceChangedRecovery(
+                isCurrent = { active },
+                post = { pending += it },
+                recover = { recoveries++; active = false },
+            )
+        }
+        assertEquals(2, pending.size)
+        pending.forEach { it() }
+        assertEquals(1, recoveries)
+    }
+
+    @Test
+    fun `service change from old session does not recover new session`() {
+        var active = true
+        var recoveries = 0
+        val pending = mutableListOf<() -> Unit>()
+        AncsGattClient.scheduleServiceChangedRecovery(
+            isCurrent = { active },
+            post = { pending += it },
+            recover = { recoveries++ },
+        )
+        active = false
+        pending.forEach { it() }
+        assertEquals(0, recoveries)
+        AncsGattClient.scheduleServiceChangedRecovery(
+            isCurrent = { false },
+            post = { pending += it },
+            recover = { recoveries++ },
+        )
+        assertEquals(1, pending.size)
+    }
     @Test
     fun `gatt status 0x08 decodes to connection timeout`() {
         assertEquals("CONNECTION_TIMEOUT(0x08)", AncsGattClient.gattStatusText(0x08))

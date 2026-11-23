@@ -1,0 +1,2630 @@
+================================================================================
+双机验证码 — 2026-11-09 版本总结与正式验收交接
+================================================================================
+提交人    : WorkBuddy（文档与独立复核）
+验收人    : Codex（技术终审；本文件由用户转交）
+日期      : 2026-11-09 20:40 GMT+8（21:06 裁定、21:14 修复项与分工、21:28 首轮实现、
+            22:00 按 P1 技术审查就地补入 fix2 修复与复审结论、
+            22:35 按 P1 复审结论就地补入 fix3 四项 P1 修复）
+验收口径  : 21:05 裁定 + 21:13 计划 + 21:28 首轮 + 21:53 P1 审查 + 22:00 fix2
+            + 22:12 P1 复审 + 22:35 fix3，均在正文
+项目根目录: I:\Downloads\codex\2026-10-24\new-chat-4\outputs\双桥
+分支      : codex/ancs-detector   HEAD = ab012b8
+文档性质  : 本文件只陈述可复核的事实与待验项；WorkBuddy 未把任何未经真机验证的
+            功能写成「已完成」。推测与事实已分节，读者可逐条复算。
+--------------------------------------------------------------------------------
+
+一、被验收对象的唯一身份（请先核对哈希再开始）
+--------------------------------------------------------------------------------
+  · 验收副本（固定，不会被后续构建覆盖）
+      路径   : outputs/shuangqiao-demo-2026-11-09-acceptance.apk
+      SHA-256: f54c80de7db9320b4826a361805fd605d5e69a42df1fd118487a8a527925957b
+      大小   : 3,933,699 B
+  · 构建产物（每次 -Task demo 会覆盖）
+      路径   : app/build/outputs/apk/demo/app-demo.apk
+      SHA-256: 同上；本轮用 cmp 校验两份逐字节一致。
+      构建时间: 2026-11-09 20:25:19 +0800
+  · 清单元数据（app/build/outputs/apk/demo/output-metadata.json）
+      applicationId = com.shuangqiao.ancsdetector.demo
+      variantName   = demo ；versionCode = 4 ；versionName = 0.9.0-demo
+      minSdk = 26 ；targetSdk = 36 ；桌面名 = 「双机验证码 Demo」
+  · 签名（debug，非发布签名）
+      keystore : work/env/.android/debug.keystore
+      keystore SHA-256 : 206fafb7ea497cd5325f6f1efd9e0f1168acaecd6915b2a665b51055312f4c63
+      证书 SHA-256 : 93:FF:D6:21:71:93:65:68:02:B2:A5:51:AE:CA:43:3D
+                     65:C9:D1:5B:DD:2F:DF:3C:3D:AF:A3:B5:10:C8:C5:4F
+  · 修复后候选包（第 1、2 项代码修改完成，供 Codex 验收；未安装到任何真机）
+      路径   : outputs/shuangqiao-demo-2026-11-09-fix1.apk
+      SHA-256: 3b185087a1d837aa23e522d5cfbcece60a9bf412a93ec10ad6960aa62ac45a60
+      大小   : 4,101,202 B
+      注意   : 上一节的 shuangqiao-demo-2026-11-09-acceptance.apk 仍是修复前基线，
+              两份不可混用；真机当前仍装 f54c80de…957b（未安装、未卸载、未清数据）。
+  · P1 审查候选包（fix2，按 21:53 技术审查四项 P1 修复；未安装到任何真机）
+      路径   : outputs/shuangqiao-demo-2026-11-09-fix2.apk
+      SHA-256: ba35f373d736eb5ec235f499d08511eac5ba04a7e9e57d171d3f0a9e1d81a2cf
+      大小   : 4,101,438 B
+      前序   : fix1 = 3b185087…62ac45a60（4,101,202 B）；基线 = f54c80de…957b
+              （3,933,699 B）。三份均保留，不可混用。
+  · P1 复审后候选包（fix3，按 22:12 复审报告四项 P1 修复；未安装到任何真机）
+      路径   : outputs/shuangqiao-demo-2026-11-09-fix3.apk
+      SHA-256: 4fe911acb042ba4b5be15f53aea0902860590c2a9ceefd0a8261221cccaecb48
+      大小   : 4,102,186 B
+      来源   : 与 app/build/outputs/apk/demo/app-demo.apk 为同一文件（cp 复制，
+               未再构建），构建时间 2026-11-09 22:29。
+      前序   : fix2 = ba35f373…a2cf（4,101,438 B）、fix1 = 3b185087…62ac45a60、
+               基线 = f54c80de…957b。四份同时保留，本轮只把 fix3 作为待复审对象。
+      哈希未变核对：本轮重新计算 fix1 / fix2 / 基线三份 SHA-256，与 21:44 /
+               22:12 / 20:25 记录逐字一致，未被本轮构建覆盖。
+      APK 身份（aapt2 dump badging 实测）：applicationId =
+               com.shuangqiao.ancsdetector.demo、versionCode = 4、
+               versionName = 0.9.0-demo、minSdk 26、targetSdk 36、
+               桌面名「双机验证码 Demo」；签名证书 SHA-256 =
+               93:FF:D6:21:…:C5:4F，与基线 / fix1 / fix2 同一 debug 证书。
+               权限共 7 条系统权限（另加 Android 自动生成的
+               DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION），INTERNET 命中 0。
+  · 真机已装包（本轮实测）
+      设备   : 三星 SM-G9880，序列号 R5CN90NXD3B，Android 13 / API 33
+      安装   : adb -s R5CN90NXD3B install -r -t <本 APK>（Success，未卸载未清数据）
+      设备端 : pm path 指向 base.apk；adb exec-out sha256sum 得到
+               f54c80de...957b，与本地 APK 一致；dumpsys 报
+               versionCode=4 minSdk=26 targetSdk=36 versionName=0.9.0-demo
+  · 构建复现（PowerShell，先 Set-ExecutionPolicy -Scope Process Bypass -Force）
+      cd "I:\Downloads\codex\2026-10-24\new-chat-4\outputs\双桥"
+      .\tools\build-i.ps1 -Task test      # 单测
+      .\tools\build-i.ps1 -Task demo      # :app:assembleDemo
+      build-i.ps1 的 ValidateSet 为 test / build / verify / release / demo。
+  · 注意：outputs/ 被 .gitignore:13 忽略。验收副本若要入库须 git add -f。
+
+--------------------------------------------------------------------------------
+二、版本可追溯性风险（验收前必须知情）
+--------------------------------------------------------------------------------
+  这一版不是任何 git 提交。WorkBuddy 从工作树直接构建，HEAD 仍是 ab012b8。
+  截至 2026-11-09 22:35 的快照：`git status --short` 共 175 条（其中已跟踪
+  修改 48 条、未跟踪 127 条）。该数字会随新增文件变化，Codex 验收时请自行
+  复跑 `git status --short | wc -l` 以及
+  `git status --short | grep -c "^ M"` / `grep -c "^??"` 三条命令复核。
+  说明：fix2 之后本轮只改已有文件（ConnectionRepository.kt、UnpairRecoveryPolicy.kt、
+  MainViewModel.kt、MainActivity.kt、四份 strings.xml 与三个测试文件），
+  未新增文件，故条数仍为 175。
+  未跟踪内容包括（app/src/demo/、BondRemover.kt、AncsStallDetector.kt、
+  FastReconnectPolicy.kt、AutoConnectPolicy.kt、selfcheck/、startup/BootReceiver.kt、
+  privacy/、localization/、onboarding/DeviceSelectAdapter.kt 等）。
+  因此「按 HEAD 检出后构建」不能复现本 APK，Codex 若需复现，须以当前工作树
+  或上述固定 APK 副本为基准。
+  HANDOFF_STABILITY_2026-11-04.txt 记载 ab012b8 单独检出无法编译；WorkBuddy 本轮
+  验证了两个前置条件（HEAD 的 AncsGattClient.kt 引用 selfcheck 包，而 HEAD 的
+  git tree 无该目录；HEAD 的 strings.xml 无 connection_state），但没有执行干净
+  检出构建，所以不把「不可编译」写成本轮实测结论。
+
+--------------------------------------------------------------------------------
+三、本轮（2026-11-09）相对上一版的改动清单
+--------------------------------------------------------------------------------
+  A. 应用内删除蓝牙配对（用户新需求；以下为 21:28 首轮实现的历史描述，
+     已被 21:53 P1 审查判定为需修，当前实现见「五之三」节）
+     · 新增 bluetooth/BondRemover.kt：反射调用隐藏 API BluetoothDevice.removeBond。
+     · 首轮 unpairDevice(address)：先按地址在 bondedDevices 中找目标；若目标正在
+       使用则 disconnectByUser；调用解绑后轮询 bondState 到 BOND_NONE 才算成功
+       （超时 4,000 ms、间隔 120 ms）；成功后若为在用设备则清空 lastDeviceStore。
+     · 注意：该首轮实现解绑前写持久暂停、失败时无回滚，已由 21:28 修复；
+       21:53 审查又发现「删其他设备也断当前连接」等四项 P1，已由 22:00 修复。
+       读者不要以本节描述判断当前代码状态。
+     · MainActivity.kt：设备行 setOnLongClickListener（1024 行）→ confirmRemoveBond
+       （1115）→ performRemoveBond（1124）→ 失败兜底 showRemoveBondFailure（1156）。
+       删除当前设备时额外 stopService(AncsConnectionService)。
+     · 状态协调：deviceSetupState.collect 中设备页可见时不执行 applyStartupAction；
+       hideDevicePicker 返回主页时若为 Unconfigured 才补跑一次引导。
+     · strings.xml 新增 8 条文案；activity_main.xml 设备页新增右对齐提示
+       「长按设备可删除配对」。
+     · 事实口径：removeBond 是系统级取消配对，等同系统设置里的「取消配对」，
+       iPhone 侧亦失效、需重新配对；不是只删 App 内记录。厂商 ROM 若拦截反射，
+       App 会弹「删除配对失败」并给「去蓝牙设置」入口。
+
+  B. 删除配对弹窗改为 Material Design 3 风格（用户新需求）
+     · 项目无 com.google.android.material 依赖，故按 M3 规范自绘，未替换整套主题。
+     · 新增 layout/dialog_material_message.xml：28dp 圆角白 surface、24dp 内边距、
+       标题 22sp medium、正文 14sp、操作区右对齐文字按钮。
+     · 新增 drawable/bg_dialog_surface.xml、bg_dialog_action.xml；
+       styles.xml 新增 Widget.Shuangqiao.DialogAction（40dp 高、无常态底色）。
+     · MainActivity.kt:1068 showMaterialDialog 统一承载两个弹窗，透明窗口底色
+       + 32% 遮罩 + onShow 里按 min(360dp, 屏宽 86%) 设宽度；自行登记 currentDialog。
+     · 字体事实：标题与按钮为 android:fontFamily="sans-serif-medium"，正文继承
+       主题 sans-serif（themes.xml:3），全项目无 res/font、无 assets 字体、无
+       @font/ 引用、无 Typeface.createFromAsset。即使用 Android 平台系统字体族，
+       未打包自定义字体。minSdk 26 高于无损透明 WebP / 该字体族所需级别。
+
+  C. 主页「选择设备」右移（用户新需求）
+     · 两份 view_home_header.xml（main 与 demo）的 deviceSelector：
+       gravity="center"、paddingStart 40dp、paddingEnd 8dp；
+       箭头 marginStart 由 28sp 改为 16sp。
+     · 真机坐标：文字 [677,721][817,775]、箭头 [859,722][912,775]、
+       容器 [548,675][958,822]。相对最初版本文字累计右移 53 px（约 19 dp）。
+
+  D. 动态 Debug 发现并修复的两个真 bug（用户要求 debug）
+     · 窗口泄漏：删除配对弹窗显示时旋转屏幕，logcat 报 WindowLeaked，堆栈指向
+       MainActivity.showMaterialDialog → Dialog.show()。根因是自绘 Dialog 在
+       配置变更销毁 Activity 时未 dismiss。修复在 MainActivity.kt:1265 onDestroy：
+       currentDialog?.takeIf { it.isShowing }?.dismiss() 并置空。
+       修复后同法复测：WindowLeaked 0 次、FATAL EXCEPTION 0 次。
+     · 验证码提取崩溃：OtpExtractor 用 text.trim() 得到 cleaned，却用原始
+       text.length 截断 end，导致 lower.substring 越界。回归用例
+       "  验证码123456  " 复现 StringIndexOutOfBoundsException:
+       Range [9, 13) out of bounds for length 9。修复在 OtpExtractor.kt:69–72，
+       四个索引全部对齐 lower.length 并两两夹紧；新增 3 条回归用例
+       （首尾空白、末尾验证码、换行包裹）。
+
+  E. Code Simplifier：代码简化 + 安全瘦身（用户要求缩小体积但不影响功能）
+     · 量化：原 demo APK 4,097,446 B，构成 classes*.dex 3,039,700 (74.2%)、
+       res/drawable-nodpi 489,217 (11.9%)、resources.arsc 163,704 (4.0%)。
+       dex 内按包名前缀统计，绝大多数是 Kotlin / AndroidX / kotlinx.coroutines
+       运行时，业务包 com.shuangqiao.ancsdetector 占比很小，故重构 Kotlin 源码
+       基本不缩小 APK。
+     · DRY（零行为变更）：BondedDeviceItem 新增 isIphoneNamed 属性；
+       MainActivity.kt 五处重复的名称过滤（273、811、966、996、1150）统一为
+       filter(BondedDeviceItem::isIphoneNamed) / device.isIphoneNamed。
+       name 为非空 String，去掉原有 orEmpty() 等价。新增 BondedDeviceItemTest（2 用例）。
+     · 无损 WebP（零像素变化）：main 与 demo 各 4 张 PNG → 无损 WebP
+       （method=6、exact=True），逐张回读校验 RGBA 字节与原件完全一致。资源 ID
+       由文件名决定，R.drawable.* 与 @drawable/* 引用一个都没改。Android 官方
+       说明无损且透明的 WebP 自 API 18 起支持，本项目 minSdk 26。
+     · 体积结果：4,097,446 → 3,933,699 B，减少 163,747 B（4.00%）；
+       drawable-nodpi 489,217 → 310,636 B。如实记录：dex 反而 +11 B，
+       「简化代码能缩体积」不成立。
+     · 主动放弃的两个方案：
+       (1) R8/minify：临时开启后构建日志警告 debuggable 构建会禁用全部优化与混淆。
+           实测：实验包 3,929,145 B，比本版 3,933,699 B 只小 4,554 B；
+           Python zipfile 读到的条目压缩大小合计为 1,043,034 B，与文件实际大小
+           相差 2,886,111 B，而旧包同类差额为 271,916 B。该差额的成因本轮
+           未查明（WorkBuddy 不臆测），但「dex 条目变小」并未带来等比例的文件
+           缩小，收益不成立；加上反射 removeBond 与 GATT 回调有被裁剪风险，
+           故严格还原 app/build.gradle.kts（cmp 逐字节一致）并重构建。
+       (2) 删除疑似未引用资源：脚本扫出 45 个，抽查多为误报（style 经 parent
+           引用、app_name 经 manifest placeholder、启动图标经自适应图标、string
+           经 getString），收益仅几十 KB，风险不成比例，未删。
+
+--------------------------------------------------------------------------------
+四、已有验证证据（可复核）
+--------------------------------------------------------------------------------
+  · 单元测试：清空 app/build/test-results/testDebugUnitTest/*.xml 后独立数
+    Gradle XML = 68 套件 / 518 用例 / 0 失败 0 错误（fix2 时为 68 套件 /
+    510 用例；本轮净增 8 条：ConnectionRepositoryUnpairWishTest +4、
+    UnpairRecoveryPolicyTest +3、MainActivitySourcePolicyTest +1。
+    最初基线 469 用例）。数字由 Python 直接解析 68 个 TEST-*.xml 的
+    tests/failures/errors/skipped 属性求和得到，不引用构建日志的汇总行。
+    -Task test 与 -Task demo 均 BUILD SUCCESSFUL（22:27 / 22:29）。
+  · 插桩测试：app/src/androidTest 下 .kt 文件数 = 0；现有 518 用例全为 JVM 单测，
+    GATT、前台服务、通知与权限链路没有自动化真机回归。
+  · 真机端到端（SM-G9880 / Android 13）：
+    主页显示「已连接 / iPhone」；设备页显示「iPhone / 已配对」与提示；
+    长按设备行弹出四个节点（标题「删除配对」、正文含设备名、取消、红色确认）；
+    按返回取消后配对仍在（dumpsys bluetooth_manager 仍见 Connected iPhone）。
+    旋转屏幕 WindowLeaked 0 / FATAL 0。
+  · 图片视觉等价：旧包与新包真机截图逐像素对比，吉祥物区域最大通道差 1/255
+    （仅 1,056 个像素为 ±1 舍入），全屏最大差 2；设备选择页全屏平均差 0.0004。
+    相关截图在 I:\WorkBuddy\logs\（webp_home.png、webp_picker.png 等）。
+  · 排除的假警报：logcat 里两条 IllegalStateException 来自三星系统进程
+    GmsAlarmManager / NetworkManagementService（PID 1433），与本 App 无关。
+  · 隐藏 API 探测（临时插桩，已还原无残留）：onCreate 里只取方法不调用，
+    三星输出 "removeBond reflect=removeBond"，说明 getMethod 这一步未被拦截。
+    本轮未执行 invoke，因此「真实解绑是否成功」仍未验证。
+
+  隐私三条底线核查（本轮实测）：
+    ① 不上传网络：AndroidManifest.xml 的 uses-permission 共 7 条（BLUETOOTH、
+       BLUETOOTH_ADMIN(≤30)、BLUETOOTH_CONNECT、FOREGROUND_SERVICE、
+       FOREGROUND_SERVICE_CONNECTED_DEVICE、POST_NOTIFICATIONS、
+       RECEIVE_BOOT_COMPLETED），INTERNET 命中数 = 0。
+    ② 验证码不进持续刷新日志：AncsAttributeFetcher.kt:73 的 log() 是通用
+       Log.w，其全部调用点只含 event / uid / preExisting / queue / hasOtp 等
+       状态量，无通知正文或验证码；AncsGattClient 亦只打字节数与事件号。
+    ③ 不硬编码密钥/Token：源码正则命中 0；release 签名四项参数来自
+       gitignored 的 local.properties，build.gradle.kts 有 fail-closed 守卫。
+
+--------------------------------------------------------------------------------
+五、明确未验收 / 未修复项（Codex 请重点看这一节）
+--------------------------------------------------------------------------------
+  1. 连接稳定性：HANDOFF_STABILITY_2026-11-04.txt 第五节真机验证「未执行（待验）」，
+     六项验收勾选全空；AncsGattClient.kt 两处 CONNECTION_PRIORITY_HIGH 注释自称
+     "Hypothesis only — NOT proven"。30s–3min 掉线抖动是否消除仍无真机证据。
+  2. 真实验证码端到端：本轮没有发送短信 / 微信 / QQ 验证码，自动复制、通知
+     提醒、历史入库的端到端链路需用户在场配合。
+  3. 真实解绑，以及「解绑失败后 App 连接状态」缺陷（验收方 2026-11-09 21:05
+     认定为真实代码缺陷；21:28 首轮修复被 21:53 审查判定 P1 未闭环，
+     22:00 已按四项 P1 完成 fix2 修复与模拟测试，22:12 复审又判 fix2 仍需修，
+     22:35 已按复审四条 P1 完成 fix3 修复与模拟测试；真实解绑仍未复现、
+     真机仍待验）：
+     · 本轮只验证反射取方法可用，未调用 invoke；真正删除会清掉用户当前 iPhone
+       配对并需重新配对，须用户确认后执行。
+     · 缺陷原貌（21:28 首轮之前）：触发范围是用户在 App 内删除「正在使用的 iPhone」，
+       且系统解绑失败或超时。旧代码在解绑前先调用 disconnectByUser，把
+       paused_by_user 写成持久化标记（跨进程/重启生效），并把意图置为
+       DisconnectedByUser；失败分支没有任何回滚。界面只弹「删除失败」，用户
+       可能以为原连接仍正常，实际自动接收已停。验收方明确指出：不能为了让
+       解绑看起来成功或失败，就让用户在不知情的情况下漏收验证码。
+       21:28 已按四态口径首轮修复（见「五之二」节）；21:53 审查发现四项
+       P1，22:00 已在 fix2 中修复（见「五之三」节）；22:12 复审又发现四项
+       P1，22:35 已在 fix3 中修复（见「五之四」节）。
+     · 验收方给定的处理口径（按确认结果分四态，已实现并补测试）：
+         (a) 确认仍配对   → 恢复操作前的连接意愿；若之前在自动连接，就自动恢复。
+         (b) 确认已解绑   → 清除 App 里的设备记忆，不再尝试连接。
+         (c) 结果不确定   → 先提示「正在确认」，不急着重连，也不误报成功。
+         (d) 原本即用户主动暂停 → 保持暂停，不替用户做主连接。
+     · 最初 469 用例无「removeBond 失败 / 轮询超时后状态」的行为测试；
+       首轮补 23 条（见「五之二」节）到 492，P1 审查再补 18 条（见
+       「五之三」节）到 510，P1 复审再补 8 条（见「五之四」节）到 518
+       用例 / 0 失败。
+     · 验收方 21:13 指定的测试顺序已执行：模拟结果覆盖失败、超时、成功与状态
+       变化四类情形并补自动化测试，未动真实配对；真实解绑留到后续真机轮次。
+  4. 设备发现硬过滤（验收方认定正式版发布前须解决；2026-11-09 21:28 已完成代码
+     修改，真机仍待验）：MainActivity 原有五处按设备名含 "iphone" 过滤。iPhone
+     若改名成不含 iPhone 字样，设备会从列表消失，用户可能找不到自己的设备；按
+     名称判定不够傻瓜。引导文案仍写「去系统蓝牙设置配对」，与项目记载的「必须由
+     App 连接触发 LE 配对」相冲突，该项本轮未改。
+     · 验收方 21:13 指定的改法：保留系统已配对的候选设备，由用户自己选择哪台是
+       iPhone；设备名与图标只作提示，不作为能否入选的硬条件。
+  5. 多语言验证码：OtpExtractor 的正/负向词表只有中英文，而界面支持
+     zh/en/es/fr。实测西语、法语、日语的 4 位验证码短信返回 null；6 位码可识别。
+  6. 零插桩测试；零崩溃上报 / 离线诊断导出 / 反馈入口（受隐私底线①约束）。
+  7. 历史明文落盘未加密（HistorySerializer 写 filesDir/history/otp_history_v1，
+     保留 50 条 / 3 天），allowBackup=false 已缓解。
+  8. 后台恢复入口仅 START_STICKY + BOOT_COMPLETED / MY_PACKAGE_REPLACED，
+     无 Companion Device Manager；用户划掉任务或强制停止后的重建能力未验证。
+  9. 版本收口：工作区约 175 条改动未提交（数字随新增文件变化，见第二节），
+     本版不可由 git 单独复现。
+ 10. 发布包：当前是 debug 签名 + .demo 后缀，不能直接对外。正式签名密钥
+     I:/WorkBuddy/双桥/keys/release.keystore 已存在、四项 RELEASE_* 参数齐备，
+     但「旧版覆盖升级不丢历史」的验证本轮没有查到证据。
+ 11. 多机型：本轮真机验证只在三星 SM-G9880 上完成；小米 / OPPO / vivo 与
+     不同 iOS 版本未覆盖。应用用户协议第 5 条自述不保证全机型稳定连接。
+ 12. 首次使用向导的设备列表未做「真实界面 + 点击连接」完整验收（该项来自
+     2026-11-09 的项目版本判定记录，非本轮实测）。
+
+--------------------------------------------------------------------------------
+五之二、第 1、2 项实现说明（2026-11-09 21:28，供 Codex 终审核对）
+--------------------------------------------------------------------------------
+  改动文件（均为工作树修改，未提交）：
+    · 新增 device/UnpairRecoveryPolicy.kt：纯 Kotlin 决策器，定义
+      UnpairAttemptResult / BondPresence / ConnectionWish / UnpairOutcome 四态，
+      BondRemovalPort 抽象端口，以及 UnpairCoordinator（4s 超时、120ms 轮询）。
+    · MainViewModel.unpairDevice：返回 Result<UnpairOutcome>；解绑前只调用
+      repository.captureConnectionWish() 取快照，**不再调用 disconnectByUser()**；
+      按结论执行 forgetRemovedDevice() / restoreConnectionWish() / 不动连接。
+    · ConnectionRepository：新增 captureConnectionWish()、restoreConnectionWish()、
+      forgetRemovedDevice() 三个方法。forgetRemovedDevice 不写 paused_by_user，
+      避免把「配对已删」误记成「用户主动暂停」。
+    · MainActivity.performRemoveBond：按四态显示不同文案；只有 REMOVED 才停
+      前台服务。新增 showUnpairNotRemoved() 复用 M3 弹窗，不误报成功。
+    · MainActivity 五处名称硬过滤全部移除，候选列表改为系统已配对全量设备；
+      BondedDeviceItem.isIphoneNamed 只保留作图标提示；currentIphoneDevices()
+      改名 currentBondedDevices()。引导文案改为「从已配对设备中选择你的 iPhone」。
+    · strings.xml 及 values-en/es/fr 新增三条四态文案（法语撇号按项目约定转义）。
+  新增测试（全部为模拟结果，不触碰真实系统配对）：
+    · device/UnpairRecoveryPolicyTest.kt（14 用例）：策略四态、成功、反射被拒、
+      超时、bondState 由 BONDED→NONE 的状态变化、配对列表消失、读取失败、
+      原本主动暂停、requestRemoval 抛异常。
+    · bluetooth/ConnectionRepositoryUnpairWishTest.kt（7 用例）：快照只读、
+      暂停用户不被代做主连接、连接完好时不盲目重开 GATT、意图丢失时恢复一次、
+      forgetRemovedDevice 不写暂停标记且保留既有暂停。
+    · ui/MainActivitySourcePolicyTest.kt 新增 2 条防退化断言：unpairDevice 函数体
+      内不得出现 disconnectByUser()；候选列表不得再按名称过滤。
+  产物核查：从 outputs/shuangqiao-demo-2026-11-09-fix1.apk 读取 dex 与 arsc，
+    确认 UnpairRecoveryPolicy / UnpairCoordinator / ConnectionWish /
+    captureConnectionWish / restoreConnectionWish / forgetRemovedDevice 六个符号
+    均在 dex 内，四态中文与英文文案均在 resources.arsc 内（UTF-8）。
+  边界：本轮未安装新包、未卸载、未 pm clear、未删除配对、未操作手机；
+    真机当前仍装修复前基线 f54c80de…957b。第 3 项后台连接恢复按验收方口径
+    先抓证据，本轮未改动任何重连频率或连接链路。
+
+--------------------------------------------------------------------------------
+五之三、21:53 P1 技术审查逐条修复说明（2026-11-09 22:00，fix2）
+--------------------------------------------------------------------------------
+  审查结论：fix1 暂不能通过解绑功能验收、不能进入外部 Beta；本轮按 P1-1～P1-4
+  全部修完，仍待 Codex 复审与真机验证。未改真实配对、未安装、未操作手机。
+  P1-1 删除其他设备成功也会断开当前 iPhone：
+    · 根因：unpairDevice 的 REMOVED 分支无条件调用 forgetRemovedDevice()，
+      后者关闭当前 GATT 并清空连接意图。
+    · 修复：新增 UnpairOutcomeApplier + UnpairConnectionAccess（纯 Kotlin）。
+      动作执行时实时调用 isTargetCurrentDevice(address) 判定，只有目标仍是
+      当前关联设备才 forgetRemovedDevice()/clearRememberedDevice()；删其他设备
+      返回 LEFT_CURRENT_CONNECTION_UNTOUCHED，不写任何连接状态。界面停前台
+      服务也改为只在 appliedAction == APPLIED_REMOVED_CURRENT 时执行。
+    · 测试：UnpairRecoveryPolicyTest 两条断言分别覆盖「删当前设备」与
+      「删其他设备」；源码策略测试锁定 Activity 的服务停止条件。
+  P1-2 解绑超时误判为「删除失败并恢复连接」：
+    · 根因：TIMEOUT + 设备此刻仍在配对列表 → STILL_BONDED_RESTORED；且
+      BOND_BONDING 被折叠成 BONDED，掩盖状态变化。
+    · 修复：UnpairRecoveryPolicy.resolve 增加 TIMEOUT → CONFIRMING 分支，
+      只有 REJECTED（明确拒绝）且确认仍配对才恢复连接；BondStateSample 新增
+      BONDING，MainViewModel 的端口映射不再折叠。UnpairCoordinator 对
+      CONFIRMING 增加有界 settle 观察（默认 3s，200ms 间隔），期间确认
+      GONE/BOND_NONE 即升级为 REMOVED；窗口结束仍不确定则返回 CONFIRMING。
+    · 测试：超时仍配对、BONDING 未稳定、稍后完成解绑、状态变化四条用例。
+  P1-3 「正在确认」无持续确认、既有重连未约束：
+    · 修复：CONFIRMING 由有界观察真实执行（见上），不是空 Unit；四语言文案
+      去掉「正在确认中」与「不会额外重连」的绝对承诺，改为明确说明系统可能
+      仍在处理、应用不报成功也不改动当前连接设置，并引导到系统蓝牙设置查看。
+    · ConnectionRepository 新增 beginBondRemoval/endBondRemoval，窗口内
+      scheduleBackoffRetry 对目标地址不调度自动重连（不写持久暂停、仅针对
+      该地址）；unpairDevice 用 try/finally 保证窗口一定解除。测试覆盖窗口内
+      不重连、窗口结束后恢复、其他地址不受影响。
+  P1-4 旧意愿快照覆盖用户新操作、协程随 Activity 取消：
+    · 修复：ConnectionWish 新增 version；prepareConnection/disconnectByUser
+      递增 connectionWishVersion；isWishCurrent() 判版本；restoreConnectionWish
+      与 UnpairOutcomeApplier 都以实时版本为准，失效快照直接跳过
+      （SKIPPED_STALE_WISH），绝不覆盖用户中途断开或切换设备。
+    · 解绑协程从 Activity 的 lifecycleScope 迁到 MainViewModel 的
+      viewModelScope，结果经 Channel/SharedFlow 事件回传，界面重建不会取消
+      等待中的系统解绑，迟到结果仍能被新的 Activity 收到。
+    · 测试：等待期间断开/切换设备使快照失效、失效快照不清除新暂停、
+      版本不变但意图丢失时恢复一次、界面事件流与 ViewModel 作用域的源码断言。
+  本轮验证：清空 test-results 后独立数 Gradle XML = 68 套件 / 510 用例 /
+    0 失败 0 错误（fix1 为 492 用例，本轮净增 18 条）。-Task test 与
+    -Task demo 均 BUILD SUCCESSFUL。从 fix2 APK 读 dex/arsc 核查：
+    UnpairOutcomeApplier / UnpairConnectionAccess / isWishCurrent /
+    beginBondRemoval / endBondRemoval / requestUnpair / BONDING 均在 dex；
+    新 CONFIRMING 文案在 arsc，旧「正在确认中」已不在。
+  仍未闭环：真实系统解绑、真实验证码端到端、长时连接稳定性、改名设备真机
+    选中、Release 签名与覆盖升级；第 3 项后台连接恢复仍按口径先抓证据。
+
+--------------------------------------------------------------------------------
+五之四、22:12 复审四条 P1 修复说明（2026-11-09 22:35，fix3）
+--------------------------------------------------------------------------------
+  复审结论：fix2「仍需修」，可作为内部开发候选继续完善，但不能签收四项 P1
+  已闭环、不能进入外部 Beta。本轮按 P1-A～P1-D 全部修完，仍待 Codex 复审与
+  真机验证。未改真实配对、未安装、未卸载、未 pm clear、未操作手机。
+  本轮改动全部落在已有文件内，未新增文件（故工作树条数仍为 175）。
+
+  P1-A「解绑窗口内真实断线导致永久漏连」——已修
+    · 复审指出的三处：scheduleBackoffRetry 在窗口内直接 return 把断线压掉；
+      restoreConnectionWish 看到内存意图仍是 Active/Connecting 就返回；
+      endBondRemoval 只清标记不补调度。
+    · 根因：窗口内的断线事件不会重放，被抑制后没有任何人记住「还有一次重连
+      欠着」，窗口结束就永久停在「已断线 + 意图仍 Active + 无人重试」。
+    · 修复：ConnectionRepository 新增 bondRemovalRetryDeferred 欠账标记。
+      scheduleBackoffRetry 命中窗口不再静默丢弃，改为置位该标记；
+      beginBondRemoval 同时把它重置为 false（避免上一轮残留误触发）；
+      endBondRemoval(resumeDeferredReconnect) 在窗口结束时若标记为真则补一次
+      scheduleBackoffRetry(RemoteClosed)，置位只补一次（补完立即清标记）。
+    · 一处关键的反直觉细节（本轮实测踩到）：最初在 endBondRemoval 里用
+      `state == Ready` 当作「会话健康、不需要补连」的判据，结果测试报
+      expected:<1> but was:<0>。原因是窗口内断线被抑制时 mutableState 会停在
+      旧的 Ready —— 正是复审说的「假显示已连接」，拿它当健康信号就会把补偿
+      重连自己吞掉。最终删掉该跳过条件，改为在 onTransportStateChanged 的
+      Ready 分支清标记（只有真实自主恢复成功才免补）。
+    · 行为测试（ConnectionRepositoryUnpairWishTest）：
+      "a disconnect inside the window is caught up once after the window ends"
+      —— 窗口内断线 → 解绑明确失败且仍配对 → 窗口结束 → 不再发第二次断线
+      事件 → 断言恰好补 1 次重连，并断言结束时状态不会被假报成 Ready。
+      "an unsettled result does not resume the suppressed reconnect"
+      —— 结论 CONFIRMING（未落定）时不做补偿重连，把决定权交回真实状态；
+      同时断言欠账标记只消费一次，之后再调 endBondRemoval 也不会补连。
+      "ending a window without a suppressed disconnect schedules nothing"
+      —— 无欠账时窗口结束不得凭空发起连接。
+
+  P1-B「解绑前已排队的重连穿透窗口」——已修
+    · 复审指出的入口：约束只放在 scheduleBackoffRetry，解绑前已排队的定时器
+      到期仍会调 connectNow()，而 connectNow 不检查解绑目标。
+    · 修复：在 scheduleGuardedRetry 内部、定时器到点、retryHandle 已置空之后、
+      action() 执行之前，二次检查 bondRemovalTarget；命中则同样转为欠账
+      （bondRemovalRetryDeferred = true）并放弃本次执行。定时/退避型自动重连
+      （scheduleRetry 的 connectNow、paused 低频探测、系统等待看门狗、蓝牙恢复
+      后的续连）全部经此函数，因此统一受限。
+    · 不被误拦的两类入口（复审明确要求区分）：
+      (a) 用户主动操作——prepareConnection / retryNow / retryAfterPause 直接调
+          connectNow，不走守卫，用户换设备或手动重连照常生效；
+      (b) 结论落定后的显式恢复——restoreConnectionWish 只在「等待期间意图真的
+          丢了」才 connectNow，属于解绑已有明确结论后的有意恢复，不是陈旧重试。
+      这两条路径与补偿重连不会叠加（代码阅读结论）：意图真丢时走 (b)，此时窗口
+      内没有断线事件去置位欠账，endBondRemoval 不会重复调度；意图仍在时 (b) 提前
+      返回，由欠账补一次。两种情形都是恰好一次连接。
+    · 补充核查（本轮代码阅读，非真机实测）：守卫的 action() 在 synchronized(this) 内执行，而
+      beginBondRemoval / endBondRemoval 同为 @Synchronized，解绑窗口不可能在
+      「守卫通过 → action 执行」之间插入；因此 startSystemWaitOrFallback 里
+      同步兜底的 connectNow 不会被窗口穿透，无需额外加锁分支。
+    · 行为测试："a retry timer queued before the window cannot connect inside it"
+      —— 把测试用的 FakeScheduler 升级为可保存并在指定时刻触发待执行动作
+      （runPending()），复现「窗口前排队、窗口内到期」的真实交错：断言窗口内
+      不发生 GATT 连接、窗口结束后恰好补一次。
+
+  P1-C「迟到的解绑结果停掉了刚建立的新连接」——已修
+    · 复审指出的位置：MainViewModel.kt:258–278 经 Channel 排队；
+      MainActivity.kt:1132–1141 消费前用户已换机，Activity 仍按旧事件
+      stopService()。
+    · 修复：UnpairResultEvent 新增 requestEpoch（发起解绑时的连接意愿代次）；
+      ConnectionRepository 暴露 currentWishVersion()，MainViewModel 转出
+      connectionEpoch()。Activity 在停止服务 / 跳回设备列表之前，用
+      UnpairDeliveryPolicy.isStillApplicable(appliedAction, requestEpoch,
+      viewModel.connectionEpoch()) 复核：只有「本次确实删掉的是当前设备」且
+      「代次未变」才执行后续动作；迟到的结果只弹 Toast 告知，不停服务、
+      不把界面拽回设备列表。三个动作（stopService、renderConnectionControls、
+      showDevicePickerScreen）一起被门控，避免「停了服务但界面没跳」的半截状态。
+
+  P1-D「并发解绑无守卫、共享单值互相覆盖」——已修
+    · 复审指出的问题：requestUnpair 每次新起协程、无互斥；lastUnpairAction 与
+      bondRemovalTarget 是共享单值，连续两次解绑会互相覆盖目标，先结束者提前
+      清掉另一任务的窗口。
+    · 修复：新增 UnpairOperationGate（AtomicBoolean.compareAndSet 门闩），
+      同一时刻只允许一个解绑真正执行；第二个请求立即返回 busy = true 的结果
+      事件（四语言文案提示稍后再试），不排队、不共享窗口、不覆盖目标。
+      结果事件自带 appliedAction（引入 UnpairAttempt 承载「结论 + 实际动作」），
+      彻底删除共享字段 lastUnpairAction，界面不再依赖跨请求的共享状态。
+
+  复审同时指出的 P1-2 部分修复项（观察期结束后迟到结果 / 配对列表暂不可用）：
+    · 本轮处理：unpairDevice 以 settled = (outcome != CONFIRMING) 决定窗口结束时
+      是否补重连；结论未落定时不抢先重连、也不报成功，交由真实状态驱动。
+      配对列表读取失败 → BondPresence.UNKNOWN 的兜底在 fix2 已就位
+      （runCatching{…}.getOrDefault(UNKNOWN)），本轮未改该分支。
+    · 仍需真机验证：系统在观察期结束后才给出最终结果、以及配对列表短时不可用
+      这两种真机时序，JVM 单测只能覆盖模拟结果，不能替代真机证据。
+
+  本轮验证（可复算）：
+    · 清空 test-results 后 -Task test → BUILD SUCCESSFUL in 28s；独立解析 68 个
+      TEST-*.xml = 68 套件 / 518 用例 / 0 失败 0 错误 / 0 跳过。
+    · -Task demo → BUILD SUCCESSFUL in 1m 15s，产物 4,102,186 B。
+    · 从 fix3 APK 读 dex/arsc 实测存在：UnpairOperationGate、
+      UnpairDeliveryPolicy、isStillApplicable、currentWishVersion、
+      bondRemovalRetryDeferred、resumeDeferredReconnect、connectionEpoch、
+      requestEpoch、unpairGate、UnpairAttempt、appliedAction；
+      resources.arsc 中 unpair_device_busy 四语言文案（中/英/西/法）均在。
+    · 隐私三条底线本轮复测：APK 权限列表 INTERNET 命中 0；新增代码不含日志
+      输出通知正文或验证码；无密钥/Token 硬编码。
+
+  本轮明确仍未闭环（不得据此签收）：
+    真实系统解绑（未 invoke removeBond）、真机验证码端到端、长时连接稳定性、
+    改名设备真机选中、Release 签名与覆盖升级；复审指定的这三种真实交错
+    （窗口内真实断线、排队定时器在窗口内到期、结果迟到到用户换机之后）
+    只在 JVM 模拟层复现，未在真机上复现。
+
+--------------------------------------------------------------------------------
+五之五、22:12 复审四条 P1 的修复说明（2026-11-09 23:05，fix4）
+--------------------------------------------------------------------------------
+  复审结论：fix3「四条 P1 仍不能全部签收」，继续作为内部开发候选，暂不进入
+  真实解绑验收或外部 Beta；承认本轮修改对上轮指出的具体路径有实质改善，但提出
+  更深的状态协调问题。本轮按四条 P1 全部修完，仍待 Codex 复审与真机验证。
+  未改真实配对、未安装、未卸载、未 pm clear、未操作手机。
+
+  P1-1「待确认结果丢掉重连欠账」——已修
+    · 复审指出的路径：窗口内断线置位欠账 → 等待结束仍 CONFIRMING →
+      endBondRemoval(resumeDeferredReconnect=false) 先清欠账再返回、不安排重连；
+      全项目无 ACTION_BOND_STATE_CHANGED 后续协调入口，欠账就此永久消失。
+    · 修复：把「欠了一次重连」从瞬时标记升级为可留存的待核对记录
+      PendingBondRemoval(address, wishVersion, deferredReconnect)，结论不确定时
+      不清空而是落盘内存待核对；新增两个可靠后续证据入口：
+      ① 服务侧注册 BluetoothDevice.ACTION_BOND_STATE_CHANGED，只接受
+         BOND_BONDED / BOND_NONE 两个稳定态（BOND_BONDING 等过渡态一律忽略）；
+      ② 服务启动时 reconcilePendingBondRemoval() 用当前配对列表补一次核对。
+      确认仍配对 → 复核代次后按欠账补恰好一次重连；确认已解绑 → 丢弃会话、
+      清设备记忆并 stopSelf()；等待期用户改过意愿 → 只清记录，绝不覆盖新意愿。
+    · 行为测试（ConnectionRepositoryUnpairWishTest）：
+      "an unsettled removal keeps the deferred reconnect until reliable evidence
+       arrives" —— CONFIRMING 后待核对记录非空；稍后证据为「仍配对」→ 补 1 次
+       重连；重复证据返回 NONE 不再补第二次。
+      "reliable evidence of removal discards the connection without reconnecting"
+       —— 稍后证据为「已解绑」→ 意图与状态回到 Idle、待核对记录清空、不重连。
+      "later evidence never overrides a wish the user changed during the wait"
+       —— 等待期用户主动暂停 → 后续证据返回 SKIPPED_STALE_WISH，不重连。
+      "evidence about another device cannot resolve the pending removal"
+       —— 别的设备的证据不得消费该记录（返回 NONE，记录仍在）。
+
+  P1-2「欠账只有布尔值，未绑定目标与代次」——已修
+    · 复审指出的路径：解绑 A 期间 A 断线产生欠账 → 用户切到 B、B 正在连接未
+      Ready → A 窗口结束 → 按当前意图 B 补重连，把 A 的欠账用到 B 上。
+    · 修复：欠账改为 DeferredReconnect(address, wishVersion)，并在窗口结束时
+      做三道守卫——当前目标地址必须与欠账一致、意愿代次必须相等、不得已有排队
+      中的重试；任一不满足就作废该欠账，不碰当前连接。beginBondRemoval 同时
+      记下开窗时的意愿代次，另存 bondRemovalWishVersion 供待核对记录使用。
+    · 行为测试："a stale debt cannot touch the device the user switched to"
+      —— A 窗口内断线 → 用户 prepareConnection(B) → endBondRemoval(true)，
+      断言重试调度次数与 transport 调用次数均不增加，且意图仍是 Connecting(B)。
+
+  P1-3「服务停止仍依赖 Activity 消费事件」——已修
+    · 复审指出的路径：requestEpoch 只解决了「旧结果停掉新服务」，真正的
+      stopService() 仍由界面消费事件时执行；解绑成功时界面在后台、事件没人收，
+      前台服务一直残留。
+    · 修复：把停服务下移到业务层的结论落定点——MainViewModel.unpairDevice()
+      在 appliedAction == APPLIED_REMOVED_CURRENT 时调用新增的
+      stopConnectionService()；该动作已由 UnpairOutcomeApplier 在执行时核对
+      「目标仍是当前设备」，等价于核对过最新连接意愿。服务侧在后续证据确认
+      解绑时自行 stopSelf()。MainActivity.renderUnpairResult 只保留代次复核与
+      界面跳转，不再调用 stopService。
+    · 附带修掉一个副作用：onDestroy 原先把任何非「用户断开」的意图都写成
+      Failed("连接服务已停止")，会把解绑后停服务、权限缺失后停服务都覆盖成
+      「连接失败」；现改为 Idle 时不再写失败状态。
+    · 防退化断言（MainActivitySourcePolicyTest）：
+      "unpair cleanup is driven by the settled outcome, not by an activity
+       consuming it" —— renderUnpairResult 函数体内不得出现 stopService(；
+      ViewModel 必须存在 stopConnectionService()，且其调用位置在
+      APPLIED_REMOVED_CURRENT 判断之后。
+    · 说明（如实交代证据边界）：复审要求的「结果到达时无活跃 Activity、之后重进」
+      通过「停服务不依赖界面消费」这条结构性断言保证，未做 Robolectric 级别的
+      生命周期行为测试（本项目 app/src/androidTest 下仍为 0 个 .kt 文件）。
+
+  P1-4「配对列表为空不代表确认解绑」——已修
+    · 复审指出的路径：confirmPresence() 只看列表是否含目标，不含即 GONE，
+      蓝牙关闭 / 服务未就绪 / 列表暂不可用都被签收成「确认已解绑」。
+    · 修复：新增纯函数 BondPresenceReader.resolve，把可读性折叠为可判定结论——
+      无 BLUETOOTH_CONNECT 权限、蓝牙未开启、读取抛异常（null）、列表为空
+      四种情况一律 UNKNOWN；只有「可读且确实不含目标」才是 GONE。
+      UnpairRecoveryPolicy.resolve 中把 UNKNOWN 判断提到 GONE 之前，
+      并把 REJECTED + GONE（系统拒绝删除却查不到设备，证据自相矛盾）判为
+      CONFIRMING，两个方向都不签收。
+      MainViewModel.confirmPresence() 改为显式检查权限 + 蓝牙开关 + runCatching
+      读取，再交给 BondPresenceReader 判定；AncsConnectionService 的启动补核对
+      同样在无权限 / 蓝牙关 / 读取异常 / 列表为空时直接放弃。
+    · 行为测试（UnpairRecoveryPolicyTest）：
+      "an unreadable bond list is never treated as a confirmed removal"
+       —— 蓝牙关 / 无权限 / null / 空列表 → 均为 UNKNOWN。
+      "a readable list without the device is a confirmed removal"
+       —— 可读且不含 → GONE；大小写不同但含 → STILL_BONDED。
+      "unknown presence outranks a vanished device in the outcome policy"
+       —— REJECTED / TIMEOUT + UNKNOWN → 均 CONFIRMING。
+      "a rejected removal whose device vanished stays unconfirmed"
+       —— REJECTED + GONE → CONFIRMING。
+
+  本轮附带修正（非复审要求，但不修则质量门不过）：
+    · lint 首次纳入本轮验证，发现 10 个 error：1 个 MissingPermission
+      （service 读 bondedDevices）+ 9 个 MissingTranslation（bonded_device_status、
+      unpair_device_title/message/confirm/done/failed_title/failed_message/
+      open_settings/hint 在 en/es/fr 缺失）。已补三语译文，并在已显式检查
+      BLUETOOTH_CONNECT 且包在 runCatching 中的读取处加 @SuppressLint 与说明。
+      前几轮的候选包只跑了 -Task demo，未跑 lint，属验证口径缺口，本轮已补上。
+    · 修掉两处重写方法与接口参数名不一致的编译告警（restoreWish /
+      isTargetCurrentDevice）。
+
+  本轮验证（可复算）：
+    · 清空 test-results 后 :app:testDebugUnitTest + :app:lintDebug +
+      :app:assembleDebug → BUILD SUCCESSFUL in 1m 50s，lint 无 error。
+    · 独立解析 68 个 TEST-*.xml = 68 套件 / 529 用例 / 0 失败 / 0 错误 /
+      0 跳过；与源码 @Test 计数（529）逐一对齐，未发现漏跑或跳过。
+    · 与上轮上报的 518 相比净增 11：本轮新增 12 条用例（5 + 4 + 3），上一轮的
+      1 条旧 UI 用例已在前轮拆分为两条之一，故净增为 11。fix3 未保留工作树
+      快照，无法从旧包复算，以本轮可复算数字为准。
+    · 候选包 outputs/shuangqiao-demo-2026-11-09-fix4.apk
+      4,104,138 B / SHA-256 3942366769718e3335ab899ab8f5e64431a4a0ca95619e2e
+      163a3c2baf1d1768；签名仍为 Android Debug，证书 SHA-256
+      93ffd6217193656802b2a551aeca433d65c9d15bdd2fdf3c3dafa3b510c8c54f
+      （与 P0.5 / RC1 / 基线同签名，可覆盖升级）。
+    · 历史四包哈希本轮复核未变：acceptance f54c80de…957b、fix1 3b185087…、
+      fix2 ba35f373…、fix3 4fe911ac…。
+    · 从 fix4 APK 读 dex 实测符号存在：BondPresenceReader、PendingBondRemoval、
+      PendingBondResolution、resolvePendingBondRemoval、
+      pendingBondRemovalAddress、bondStateReceiver、applyBondStateEvidence、
+      reconcilePendingBondRemoval、stopConnectionService；旧标识符
+      bondRemovalRetryDeferred 命中 0（已彻底消失）。
+      resources.arsc 实测含中英西法四语新增文案（已配对 / Paired / Vinculado /
+      Appairé，删除配对 / Remove pairing / Eliminar vinculación 等）。
+    · 隐私三条底线复测：APK 内 INTERNET 命中 0；新增代码不打印通知正文或
+      验证码；无密钥 / Token 硬编码。
+
+  本轮明确仍未闭环（不得据此签收、不得据此安装做真实解绑）：
+    真实系统解绑（未 invoke removeBond）、真机验证码端到端、长时连接稳定性、
+    改名设备真机选中、Release 签名与覆盖升级。复审要求的实际交错
+    （窗口内真实断线、B 未 Ready 时 A 窗口结束、结果到达时无活跃 Activity）
+    只在 JVM 模拟层复现，真机未复现这一事实不省略。
+
+--------------------------------------------------------------------------------
+六、正式验收项清单（逐条勾选，未做即标待验）
+--------------------------------------------------------------------------------
+  验收方 2026-11-09 21:05 裁定：本版可作为「正式版收口的内部候选」继续验收，
+  但不能定为正式版、不能发给外部用户；469 项单测不足以签收真实链路，连接
+  稳定性、真实验证码、实际解除配对仍需真机证据。
+
+  验收方 2026-11-09 21:13 定下的正式版前三项优先修复与执行顺序：
+    第 1 项 删除配对失败后的状态恢复（按第五节第 3 条四态），并补自动化测试，
+            先用模拟结果覆盖失败、超时、成功、状态变化，不先动真实配对。
+    第 2 项 去掉「设备名必须包含 iPhone」：保留系统已配对候选供用户自选，
+            名称与图标只作提示，不参与能否入选的判定。
+    第 3 项 后台连接恢复：先抓证据再定改哪里。服务被清掉则修服务恢复；
+            服务仍在但蓝牙或通知订阅失效则修对应连接链路；不得仅凭现象
+            盲目提高重连频率。
+    顺序   验收方先完成第 1、2 项代码修改与自动化测试，再安装测试包，
+            之后由用户配合第一轮真机测试。
+    安装约束 安装前核对包名与签名、保留现有数据；不执行卸载、pm clear、
+            不删除配对。需要用户发送测试通知或确认系统弹窗时，由验收方
+            明确告知；在此之前用户不操作手机。
+
+  以下为正式版前的必办项（21:53 技术审查与 22:12 复审结论：代码与模拟测试已
+  交付，两轮审查共发现八项 P1 待修，fix3 已全部修复，真机待验）：
+  [ ] 解绑失败后的连接状态：fix1 被 21:53 审查判 P1 未闭环；fix2 按四项 P1 修复
+      后又被 22:12 复审判「仍需修」；fix3 又被 22:12 复审判四条 P1 不能全部签收；
+      fix4 已按该复审的四条 P1-1～P1-4 修复并补模拟测试（见「五之五」节），
+      需 Codex 复审确认，真机仍待验。
+  [ ] 复核 fix4 四条 P1 的行为测试是否真的覆盖交错（不是只断言源码字符串）：
+      待核对记录在后续证据到达前不丢、证据为「仍配对」只补一次、证据为「已解绑」
+      不重连、等待期改意愿不被覆盖、A 的欠账不得用到 B 上、renderUnpairResult
+      不再停服务、空列表/无权限/蓝牙关一律不签收为已解绑。
+      源码策略测试只作防退化补充，不能单独作为闭环证据。
+  [ ] 设备名过滤：代码已调整（候选全量保留、名称仅作图标提示），真机待验，
+      需验证改名 iPhone 可选中并连接。
+  [ ] 上述两项的真机验证：需用户明确授权后执行真实解绑与改名设备选中。
+  [ ] 后台连接恢复：先取得「服务被清掉 / 服务仍在但链路失效」的区分证据，
+      再按证据修对应层，不以现象盲目加重连频率。
+  [ ] 核对第一节 SHA-256 与 output-metadata.json，确认验收对象唯一。
+  [ ] 清空 test-results 后重跑 -Task test，独立数 Gradle XML，确认 ≥ 518 / 0 失败。
+  [ ] 用 -Task demo 从当前工作树重建，比对产物哈希；说明能否复现。
+  [ ] 复核 MainActivity.kt:1265、OtpExtractor.kt:69–72 两处修复的根因是否成立，
+      并各跑一次对应回归用例（含旋转复测 WindowLeaked）。
+  [ ] 复核 isIphoneNamed 抽取前后语义等价，五处调用点无遗漏。
+  [ ] 复核八张 WebP 与原 PNG 的像素一致性（备份见第七节），确认资源引用未改。
+  [ ] 复核隐私三条底线（INTERNET=0、日志无正文/验证码、无硬编码密钥）。
+  [ ] 判定「版本收口」：给出把工作区改动整理成可复现、可追溯提交
+      的具体方案，并说明是否需要拆提交。
+  [ ] 判定「连接稳定性」：给出长时静置 + 真实通知的验收方案与通过标准。
+  [ ] 判定「正式签名闸门」：给出 release 包构建、签名一致性、覆盖升级与
+      历史保留的验证步骤。
+  [ ] 对第五节 12 项逐条给出「已修复 / 待验 / 不修（附理由）」结论。
+  [ ] 终审结论明确写出：本版能否称为内部候选、能否进入小范围 Beta、还差什么。
+
+  请 Codex 只在真机或可复现构建验证通过的条目前打勾，未验证项不要写成完成。
+
+--------------------------------------------------------------------------------
+七、回滚与取证路径
+--------------------------------------------------------------------------------
+  · 八张原 PNG（cp -p 后 cmp 校验逐字节一致）
+      I:\WorkBuddy\shuangqiao-assets-backup\2026-11-09\main\
+      I:\WorkBuddy\shuangqiao-assets-backup\2026-11-09\demo\
+  · 瘦身前的完整 APK（4,097,446 B）
+      I:\WorkBuddy\logs\app-demo-BEFORE.apk
+  · 构建配置备份（已用于逐字节还原校验）
+      I:\WorkBuddy\logs\build.gradle.kts.BAK
+  · 真机截图、界面 XML、logcat 取证
+      I:\WorkBuddy\logs\  （dialog_m3.png、home_final.png、webp_home.png、
+                            webp_picker.png、final_e2e.xml 等）
+  · 项目内既有交接文档
+      HANDOFF_STABILITY_2026-11-04.txt、PROJECT_HANDOFF.md、AGENTS.md
+
+  环境约束：所有产出与临时文件放 I 盘，勿写 C 盘；outputs/ 已被 .gitignore
+  忽略，如需入库用 git add -f。
+
+================================================================================
+引用文献（MLA 格式）
+================================================================================
+Android Developers. "Create WebP Images." Android Developers,
+    developer.android.com/studio/write/convert-webp. Accessed 9 Nov. 2026.
+Android Developers. "Android 4.1 APIs." Android Developers,
+    developer.android.com/about/versions/android-4.1. Accessed 9 Nov. 2026.
+"app/build.gradle.kts." 双机验证码源码, 工作树版本, 9 Nov. 2026.
+"AndroidManifest.xml." 双机验证码源码, 工作树版本, 9 Nov. 2026, app/src/main/.
+"BondedDeviceItem.kt." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/java/com/shuangqiao/ancsdetector/.
+"dialog_material_message.xml." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/res/layout/.
+"HANDOFF_STABILITY_2026-11-04.txt." 双桥项目交接文档, 4 Nov. 2026, 项目根目录.
+"logcat -d, R5CN90NXD3B." 真机调试输出, 19:37–20:24, 9 Nov. 2026.
+"MainActivity.kt." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/java/com/shuangqiao/ancsdetector/.
+"MainViewModel.kt." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/java/com/shuangqiao/ancsdetector/.
+"OtpExtractor.kt." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/java/com/shuangqiao/ancsdetector/ancs/.
+"output-metadata.json." Gradle 构建产物, 9 Nov. 2026,
+    app/build/outputs/apk/demo/.
+"shuangqiao-demo-2026-11-09-acceptance.apk." 验收副本, 9 Nov. 2026, outputs/.
+"shuangqiao-demo-2026-11-09-fix1.apk"; "shuangqiao-demo-2026-11-09-fix2.apk";
+    "shuangqiao-demo-2026-11-09-fix3.apk." 修复候选副本, 9 Nov. 2026, outputs/.
+"ConnectionRepository.kt." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/java/com/shuangqiao/ancsdetector/bluetooth/.
+"styles.xml"; "themes.xml"; "strings.xml"; "view_home_header.xml."
+    双机验证码源码, 工作树版本, 9 Nov. 2026, app/src/main/res/.
+"TEST-com.shuangqiao.ancsdetector.device.UnpairRecoveryPolicyTest.xml";
+    "TEST-com.shuangqiao.ancsdetector.bluetooth.ConnectionRepositoryUnpairWishTest.xml."
+    Gradle 测试结果, 9 Nov. 2026, app/build/test-results/testDebugUnitTest/.
+"UnpairRecoveryPolicy.kt." 双机验证码源码, 工作树版本, 9 Nov. 2026,
+    app/src/main/java/com/shuangqiao/ancsdetector/device/.
+"UnpairRecoveryPolicyTest.kt"; "ConnectionRepositoryUnpairWishTest.kt."
+    双机验证码源码, 工作树版本, 9 Nov. 2026, app/src/test/java/.
+"TEST-*.xml." Gradle 测试结果, 9 Nov. 2026,
+    app/build/test-results/testDebugUnitTest/.
+"tools/build-i.ps1." 双机验证码源码, 工作树版本, 9 Nov. 2026.
+================================================================================
+
+================================================================================
+【补记】fix5 候选包（2026-11-09 23:35 构建，23:44 独立复核）
+================================================================================
+一、fix5 修的正是 Codex 对 fix4 复审（15:06Z / 23:06）新指出的四条：
+  P1-A  A 的迟到解绑结果可能停掉正在用的 B
+     -> 新增 PendingBondResolution.REMOVED_OTHER；仓库只在「待核对设备 == 当前设备」
+        时返回 REMOVED 并 forgetRemovedDevice，否则返回 REMOVED_OTHER。
+        AncsConnectionService.handlePendingBondResolution 只在 REMOVED 时清
+        lastDeviceStore + stopSelf()；REMOVED_OTHER 直接返回，不停服务、不动 B。
+  P1-B  拒绝解绑 + 列表缺失在 settle 中被提升为成功
+     -> UnpairCoordinator.settle() 只认「可靠的 BOND_NONE 状态」或「策略返回非 CONFIRMING」
+        才落定；REJECTED+GONE 仍返回 CONFIRMING，下一轮读同样信息不会变成 REMOVED。
+        新增 UnpairCoordinator.execute() 级测试。
+  P1-C  待核对记录等不到入口 / 不跨进程
+     -> beginBondRemoval 提前创建 pending（编排开始前），窗口内广播即可命中；
+        pending 改为 per-address 的 LinkedHashMap（多设备并存，新解绑不吞旧记录）；
+        同一设备重试显式继承 deferredReconnect 欠账。
+        已补：服务重启后仍可 reconcile、重复解绑交接、广播先于 pending 的场景。
+  P1-D  蓝牙暂不可用时 pending 被提前消费
+     -> resolvePendingBondRemoval 在 bluetoothAvailable=false 时保留 pending 并返回
+        SKIPPED_NO_INTENT（不消费），等蓝牙恢复后再协调；不再把「暂不能恢复」当「无需恢复」。
+
+二、本轮验证（独立重跑，清空 test-results 后解析 XML）
+  - build-i.ps1 -Task verify -> BUILD SUCCESSFUL（40s）
+  - 68 套件 / 536 用例 / 0 失败 / 0 错误 / 0 跳过（fix4 为 529，净增 7）
+  - lint-results-debug.xml severity="Error" 计数 = 0
+  - 候选包 outputs/shuangqiao-demo-2026-11-09-fix5.apk
+    4,104,138 B，SHA-256 ea9bba15260797eb7a40c36f9f0f1856dbb4abb175a0bab5920dcbff4138b841
+    与 app/build/outputs/apk/demo/app-demo.apk 一致。
+
+三、仍明确未闭环（诚实边界）
+  - pending 仍是进程内内存记录：同一进程内的服务重启可恢复（已测），进程被杀则丢失；
+    该场景目前依赖冷启动 restoreRememberedConnection 重新评估，未做磁盘持久化。
+    （设计理由：pending 携带的 wishVersion 是进程内单调计数，跨进程必然失效，
+     持久化后只会被判 SKIPPED_STALE_WISH；故未持久化。此判断待 Codex 裁定。）
+  - 服务层 handlePendingBondResolution 的「REMOVED_OTHER 不停服务」目前靠代码路径保证，
+    Android Service 难在 JVM 单测覆盖，未做服务级行为测试。
+  - 所有交错仍在 JVM 模拟层复现；真机未复现未验证。未安装 fix5、未卸载、未 pm clear、
+    未删真实配对、未操作手机；真机仍装 acceptance f54c80de…957b。
+  - HEAD 仍 ab012b8，fix5 改动留工作树未提交。
+
+================================================================================
+【补记】fix6 候选包（2026-11-09 23:56 构建）
+================================================================================
+针对 fix5 复审（15:42Z）四条：
+  P1-1  窗口内早到 BOND_BONDED 提前消费 pending -> 新增 PendingBondResolution.WINDOW_ACTIVE：
+        beginBondRemoval 期间，resolvePendingBondRemoval 对「仍配对」证据只回 WINDOW_ACTIVE，
+        不消费记录，统一由 endBondRemoval 收口，窗口内欠账不再丢。
+  P1-2  蓝牙关→开先排恢复、pending 未确认就重连 -> scheduleGuardedRetry 增加 pending 守卫：
+        该地址存在未解决 pending 时，定时器到点不执行 connectNow（只拦自动重连，用户主动连接不走此路径）。
+  P1-3  暂停但仍记住的设备被误判 REMOVED_OTHER -> 服务层 handlePendingBondResolution：
+        REMOVED 与 REMOVED_OTHER 都按「记住设备是否等于该地址」清理 lastDeviceStore；
+        只有 REMOVED（删的是当前活动目标）才 stopSelf，保证不误停新选的 B。
+  P1-4  多条 pending 只核第一条 -> 新增 repository.pendingBondRemovalAddresses()，
+        服务 reconcilePendingBondRemoval 逐条遍历全部待核对记录。
+
+验证（独立重跑）：
+  - verify -> BUILD SUCCESSFUL；68 套件 / 539 用例 / 0 失败 / 0 错误 / 0 跳过（fix5 为 536，净增 3）
+  - lint 0 error
+  - 候选包 outputs/shuangqiao-demo-2026-11-09-fix6.apk（demo 变体）
+    4,104,138 B，SHA-256 9bf73042145dcd33fb5bd9818938562c3b7bda4f6ef1e140ac94015a554d816d
+  - dex 核查：WINDOW_ACTIVE=2、pendingBondRemovalAddresses=3、REMOVED_OTHER=3、"Retry timer blocked"=1
+  - 注意：verify 的 assembleDebug 构建的是默认 debug 变体；候选包是 demo 变体，需 -Task demo 单独构建。
+
+仍未闭环（诚实边界）：
+  - 进程被杀后的 pending 持久化本轮未做：仍是 repository 内存态，依赖冷启动 restoreRememberedConnection
+    重新评估；Codex 已明确要求证明跨进程四件事（是否仍配对/是否仍想连/解绑是否在处理/不漏连不误连），
+    这一条留待 fix7 做持久化 + 新 repository 实例测试。
+  - 服务级「REMOVED_OTHER 只清记忆不停服务」靠代码路径，Android Service 难在 JVM 单测覆盖。
+  - 真机未复现未验证；未安装 fix6、未卸载、未 pm clear、未删真实配对、未操作手机。
+  - HEAD 仍 ab012b8，改动留工作树未提交。
+
+================================================================================
+【补记】fix7 候选包（2026-11-09 深夜构建）
+================================================================================
+针对 fix6 复审：四条路径仍未全部闭环、暂不进入真实解绑验收；并明确否定
+「fix7 只做 pending 持久化」的范围，要求同一批至少包含四件事。本轮按该范围做，
+未缩小为「只做持久化」。
+
+一、修法
+  P1-1  每台设备的欠账隔离（A 的结果不许清掉 B 的待恢复状态）
+    -> 问题根因是 bondRemovalDeferredReconnect 为全局单值，
+       resolvePendingBondRemoval 的「已解绑」分支无条件清空它：
+       A 的迟到 BOND_NONE 会把 B 窗口内欠下的那次重连一起抹掉。
+    -> 改为按地址匹配才清（address.equals(deviceAddress)）；
+       A 的证据只消费 A 自己的 pending 记录，B 的欠账与意愿原样保留。
+    -> 另新增 PendingBondResolution.SKIPPED_OTHER_DEVICE：
+       逐条核对多台设备时，若记录不属于当前连接目标，只清该设备自己的记录，
+       绝不按「当前设备」补重连（否则 B 的欠账会把 A 的连接重建一次）。
+
+  P1-2  被 pending 拦截的自动恢复如何保留与恢复
+    -> 问题：scheduleGuardedRetry 的 pending 守卫只「拦下」不「记账」。
+       若该记录的 deferredReconnect 本来就是 false，拦下后没有任何线索，
+       之后确认仍配对时会走 STILL_BONDED_NO_RECONNECT_NEEDED，用户永久漏连。
+    -> 守卫拦下时同步把该记录标记为 deferredReconnect=true 并落盘，
+       使「仍需恢复」这件事在后续证据到来时仍然存在。
+    -> 恢复仍然只走一条路：可靠「仍配对」证据 -> RESTORED -> 恰好一次 scheduleBackoffRetry。
+
+  P1-3  进程重建协调（恢复后重读系统配对状态与持久意愿，不复用失效的进程内代次）
+    -> 新增 PendingBondRemovalStore 接口 + PreferencesPendingBondRemovalStore：
+       落盘格式 `地址|0或1`，多条以 `;` 分隔，与连接意愿共用同一 SharedPreferences 文件
+       （shuangqiao_connection_intent），保证「欠账」和「用户是否暂停」一起跨进程存活。
+       解码逐条容错：单条损坏只丢那一条；同地址多条时保留带欠账的那条。
+    -> ConnectionRepository 新增 pendingStore 参数与 persistPendingBondRemovals()：
+       beginBondRemoval / endBondRemoval / resolvePendingBondRemoval /
+       scheduleGuardedRetry 守卫，每次增删改都立即同步落盘。
+    -> 新增 restorePendingBondRemovals()：读回记录时把 wishVersion 重新锚定为
+       当前进程代次。落盘文件里根本没有代次（代次是进程内单调量，跨进程复用无意义），
+       所以不存在「拿上个进程的代次覆盖新意愿」的路径。
+       「是否还该恢复」由持久化意愿（paused_by_user / auto_connect_wanted）
+       + 现场读到的系统配对状态（服务 reconcile 读 bondedDevices）共同决定。
+    -> 接线：ShuangqiaoApp 构造仓库后立刻 restorePendingBondRemovals()，
+       使界面路径与开机路径谁先取到仓库都能拿到完整记录，不依赖单一启动顺序；
+       服务 onStartCommand 原有的「先恢复记忆设备 -> 再 reconcile」顺序不变。
+
+  P1-4  跨 repository / service 的行为测试（不是源码字符串断言）
+    -> 新增 ConnectionRepositoryBondPersistenceTest（8 例）：用「新 repository 实例 +
+       共享假存储」代表进程重建，覆盖：欠账写盘、已定论不留残渣、
+       重建后按最新意愿恰好恢复一次、用户已暂停则绝不恢复、
+       系统说配对已删则只清理不重连、不复用旧代次、重复恢复不重复记录、
+       别的设备的欠账不重建当前设备。
+    -> 新增 PreferencesPendingBondRemovalStoreTest（6 例）：格式往返、
+       代次不落盘、空列表清空、单条损坏只丢自己、同地址保留欠账那条。
+    -> ConnectionRepositoryUnpairWishTest 新增 4 例：A 的迟到解绑不清 B 的欠账、
+       被拦下的恢复在「仍配对」证据后恰好恢复一次、中途暂停则放弃、
+       中途切设备则放弃且不按 B 补重连。
+
+二、UI 状态同步（按复审要求标为待验证，不当作已修）
+  「清除设备记忆后界面状态与下次启动是否一致」这一条没有实证结论。
+  本轮只改仓库/存储层，未动界面；也没有为此写断言。
+  标注：待真机验证（暂停 A -> A 迟到解绑 -> 清记忆 -> 界面与下次启动一致，B 不受影响）。
+
+三、本轮验证（独立重跑，先清空 app/build/test-results/testDebugUnitTest 再解析 XML）
+  - build-i.ps1 -Task verify -> BUILD SUCCESSFUL（2m3s），含 testDebugUnitTest + lintDebug + assembleDebug
+  - 70 套件 / 557 用例 / 0 失败 / 0 错误 / 0 跳过（fix6 为 68/539，净增 2 套件 + 18 用例）
+  - lint-results-debug.xml severity="Error" 计数 = 0（warning 77 条，与 fix6 基线持平）
+  - 候选包 outputs/shuangqiao-demo-2026-11-09-fix7.apk（demo 变体，-Task demo 单独构建）
+    4,104,138 B，SHA-256 178b4a3670f98d1f4f9aa36ab68f97451b80f92e1e00148ee3b573ad3a353556
+  - dex 核查（zip 内 12 个 dex 拼字节计数）：
+    restorePendingBondRemovals=3、pending_bond_removals=1、SKIPPED_OTHER_DEVICE=2、
+    PreferencesPendingBondRemovalStore=18、PendingBondRemovalStore=24、
+    "Restored pending bond removals"=1
+  - 与 fix6 包对比：总字节数巧合相同（4,104,138），但 SHA-256 不同、
+    dex 字节数 8,372,100 vs 8,362,516（+9,584）、压缩后条目总长 +4,437；
+    fix6 包内搜不到 restorePendingBondRemovals / SKIPPED_OTHER_DEVICE，fix7 包内有。
+
+四、仍明确未闭环（诚实边界）
+  - 进程重建全部是 JVM 模拟：用「新 repository 实例 + 同一份假存储」代表进程重建，
+    没有真的杀进程、没有真机重启、没有真机拔插配对。真机未复现未验证。
+  - 服务级动作（REMOVED 时 stopSelf、REMOVED_OTHER 不停服务、清 lastDeviceStore）
+    仍靠代码路径与仓库返回值契约保证，Android Service 在 JVM 单测里覆盖不到。
+    本轮只把「仓库返回什么」测实了，没有测「服务收到后真的这么做了」。
+  - UI 状态同步未验证（见第二节）。
+  - 未安装 fix7、未卸载、未 pm clear、未删真实配对、未操作手机；
+    真机仍装 acceptance f54c80de…957b。
+  - HEAD 仍 ab012b8，fix7 改动留工作树未提交。
+
+================================================================================
+【补记】fix8 候选包（2026-11-10 凌晨构建）
+================================================================================
+针对 fix7 复审四条 P1。复审认定「部分修复、四条仍未闭环、不能进真实解绑验收」，
+本轮按四条逐条修，未缩小范围。
+
+一、修法
+  P1-1  服务冷启动绕过 pending 定时器守卫
+    -> 根因：守卫只加在 scheduleGuardedRetry 里，而 onStartCommand 的
+       「恢复记忆设备 -> reconcile -> beginConnection() -> connectNow()」这条直连路径不经过它。
+    -> ConnectionRepository.beginConnection(userInitiated: Boolean = false) 增加同源守卫：
+       当前地址存在未解决待核对记录时，自动连接一律拦下，并同步把该记录标成
+       deferredReconnect=true 落盘（只拦不记账会导致后续「无需重连」而永久漏连）。
+    -> 用户主动连接与自动恢复分开：界面启动服务时带 AncsConnectionService.EXTRA_USER_INITIATED，
+       服务按该 extra 传入 userInitiated=true；开机广播与 START_STICKY 重建不带（且粘性重建
+       通常拿到 null intent），一律按自动路径处理。
+
+  P1-2  同设备重试时继承的欠账在明确结果下被丢掉
+    -> 根因：endBondRemoval 只认本次窗口内的 bondRemovalDeferredReconnect；
+       第二次解绑如果系统明确拒绝、且本次窗口内没有再断线，deferred 为 null，
+       先删掉 pending（带着继承来的欠账）再 return，欠账静默消失。
+    -> beginBondRemoval 把旧记录里的 deferredReconnect 继承进新记录后，端窗口时改为
+       debt = 本次 deferred ?: 记录里继承来的 carried；两者都没有才 return。
+    -> 同时把「结论」显式传进来：新增 endBondRemoval(stillBonded: Boolean = true)。
+       明确已解绑（REMOVED）时直接 return，不再依赖「意图恰好已被 forgetRemovedDevice 清空」
+       这个副作用挡住重连。MainViewModel 传 stillBonded = outcome != REMOVED。
+
+  P1-3  REJECTED + GONE 的矛盾证据被服务层再判一次成功
+    -> 根因：pending 记录只存地址与欠账，没存「这次结论本来就不确定」，
+       服务重启/蓝牙恢复后用同一份「列表里没有它」再读一次，就被当成新证据判 REMOVED。
+    -> PendingBondRemoval 增加 confirming 标记：endBondRemoval(resumeDeferredReconnect=false)
+       时置位并落盘，跨进程保留。存储格式扩展为 `地址|欠账|不确定`（第三段可缺省，
+       旧两段格式按「已确定」解码，仍在用）。
+    -> 采用的最小可靠确认机制：resolvePendingBondRemoval 增加 bondNoneObserved 参数。
+       记录带 confirming 且 bondNoneObserved=false 时返回新增的
+       PendingBondResolution.PENDING_CONFLICT —— 保留记录、不动连接、不清理设备记忆。
+       只有系统真正广播 BOND_NONE 时服务才传 bondNoneObserved=true，此时才允许 REMOVED。
+       服务侧：applyBondStateEvidence 收到 BOND_NONE 传 true；reconcilePendingBondRemoval
+       从 bondedDevices 推断的一律 false。
+
+  P1-4  窗口内欠账未持久化 / apply() 不是同步落盘
+    -> 根因：窗口内断线只写内存字段 bondRemovalDeferredReconnect，要等 endBondRemoval
+       才合并进记录写盘；进程在这之间被杀就只剩 deferredReconnect=false。
+    -> 新增 rememberDeferredReconnect(address)：断线当场就标记记录并落盘，
+       scheduleBackoffRetry 的窗口分支与 scheduleGuardedRetry 的窗口分支都改走它。
+    -> StringPreferences 增加 putStringBlocking（默认退化到 putString）；
+       AndroidStringPreferences 用 commit() 实现，PreferencesPendingBondRemovalStore
+       全部改走同步写入，避免「返回了但其实还在内存里」。
+
+二、对应行为测试（不是源码字符串断言）
+  - ConnectionRepositoryBondPersistenceTest 新增 4 例：
+    a cold start never auto connects while the pending removal is unresolved（P1-1）
+    an explicit user connect is not blocked by an unresolved pending removal（P1-1 分界）
+    a confirming record survives a restart and still refuses weak removal evidence（P1-3）
+    a debt incurred inside the window is already on disk before the window ends（P1-4）
+  - ConnectionRepositoryUnpairWishTest 新增 3 例：
+    a retried unpair still restores the inherited debt when the retry is clearly rejected（P1-2）
+    a definitive removal never restores the inherited debt（P1-2 反向边界）
+    an inherited debt is dropped when the user paused before the retry settles（P1-2 暂停边界）
+  - PreferencesPendingBondRemovalStoreTest 新增 3 例：
+    第三段 confirming 往返；旧两段格式仍可解码；写入确实走 putStringBlocking。
+  - 改写 2 个旧用例以匹配新契约：重启后的弱证据改为断言 PENDING_CONFLICT、
+    拿到 BOND_NONE 才 REMOVED；「reliable evidence of removal」显式传 bondNoneObserved=true。
+
+三、本轮验证（独立重跑，先清空 app/build/test-results/testDebugUnitTest 再解析 XML）
+  - build-i.ps1 -Task verify -> BUILD SUCCESSFUL（2m4s），含 testDebugUnitTest + lintDebug + assembleDebug
+  - 70 套件 / 567 用例 / 0 失败 / 0 错误 / 0 跳过（fix7 为 70/557，净增 10 用例）
+  - lint severity="Error" 计数 = 0（warning 78，fix7 基线 77，多出的是本次新增路径带来的）
+  - 候选包 outputs/shuangqiao-demo-2026-11-10-fix8.apk（-Task demo，demo 变体）
+    4,104,138 B，SHA-256 1bdc59b24ff57e433ef0535816c339bad79f6eca6b91170451e58008ebf51435
+  - dex 核查：putStringBlocking=4、PENDING_CONFLICT=2、extra_user_initiated=2、
+    "Auto connect blocked"=1；fix7 包内这些符号均为 0，dex 字节 8,375,648 vs 8,372,100（+3,548）
+
+四、仍明确未闭环（诚实边界）
+  - 仍然是 JVM 模拟：「新 repository 实例 + 共享假存储」代表进程重建，没有真的杀进程、
+    没有真机重启、没有真机拔插配对。P1-1 的「启动编排」也只模拟到 repository 的两个入口
+    （restoreRememberedConnection / beginConnection），没有跑真实 Android Service。
+  - 服务层动作（stopSelf / 清 lastDeviceStore / 读 bondedDevices）依旧只靠代码路径与
+    仓库返回值契约；Android Service 在 JVM 单测里覆盖不到，本轮没有新增 Service 级测试。
+  - commit() 只保证「write 返回时已落盘」，不等于「系统解绑请求全程原子」：
+    在 removeBond 系统调用进行中进程被杀的时序没有真机复现，也没有为此写断言。
+  - UI 状态同步仍未验证（沿用上一轮口径：待真机验证）。
+  - 未安装 fix8、未卸载、未 pm clear、未删真实配对、未操作手机；
+    真机仍装 acceptance f54c80de…957b。
+  - HEAD 仍 ab012b8，fix8 改动留工作树未提交。
+
+================================================================================
+【补记】fix9 候选包（2026-11-10 凌晨构建）
+================================================================================
+针对 fix8 复审四条 P1。复审逐条判「部分修复」，明确「继续修跨层状态与测试，
+暂不做真实解绑」。本轮按四条逐条修，仍未缩小范围，仍未进真实解绑验收。
+
+一、修法
+  P1-1  EXTRA_USER_INITIATED 一律为 true，自动恢复被伪装成用户主动操作
+    -> 根因：MainActivity.startConnectionService() 无条件 putExtra(true)，
+       而 StartupAction.RestoreAndConnect（冷启动 / onResume 自动恢复）正是走
+       startPreparedConnection() -> startConnectionService() 这条路。
+    -> startConnectionService(userInitiated: Boolean = false) / 
+       startPreparedConnection(userInitiated: Boolean = false)：只有显式传 true 才带标记。
+    -> 逐条界定调用点：
+         用户亲手指选设备        connectOnboardingDevice -> startConnectionService(userInitiated = true)
+         用户点「重新尝试」      retryConnection        -> startPreparedConnection(userInitiated = true)
+         用户点选另一台设备      switchToDevice         -> startPreparedConnection(userInitiated = true)
+         冷启动 / onResume 恢复  StartupAction.RestoreAndConnect -> 默认 false（不带标记）
+         开机广播 / START_STICKY 重建 -> 服务端拿到的是 null intent，本来就不会带标记
+    -> 于是「配对状态未确认前不许自动连接」的守卫不再被自动路径绕过。
+
+  P1-2  confirming 只在 stillBonded=false 分支检查；错过广播后可能永久卡住
+    -> 根因一：一种布尔量把两种方向相反的不确定混在一起。
+       「系统已接受、还在异步删」时，此刻仍在列表里不能证明失败；
+       「系统明确拒绝、列表里却读不到」时，读不到也不能证明成功。两者要等的证据不一样。
+    -> 用 PendingBondCertainty 三态分开建模：SETTLED / AWAITING / CONTRADICTED，
+       替换原来的 confirming 布尔量（落盘格式升级为 `地址|欠账|S/A/C|时刻`，
+       旧的 `地址|0/1` 与 fix8 的 0/1 第三段仍可解码）。
+       成因由 UnpairRecoveryPolicy.certaintyOf(attempt, presence) 单点判定：
+         REJECTED + GONE      -> CONTRADICTED
+         TIMEOUT              -> AWAITING
+         presence == UNKNOWN  -> SETTLED（只是「没有可靠读数」，任何可靠读数都能收口）
+         其余                 -> SETTLED
+       UnpairCoordinator 通过 lastCertainty 把它带出编排器，
+       MainViewModel 用 unsettled = certainty 显式传给 endBondRemoval。
+    -> 根因二：只认 BOND_NONE，广播被系统合并或在服务没活着时到达就永久悬空。
+       新增 bondRemovalConfirmTimeoutMillis（默认 60s，构造函数可注入）：
+       不确定记录带 uncertainSinceMillis（wall clock，落盘、重启不重新计时），
+       超过期限后按当时的可靠读数收口。
+    -> 收口规则（resolvePendingBondRemoval）：
+         stillBonded=false 且 certainty != SETTLED 且非 BOND_NONE 且未到期 -> PENDING_CONFLICT（保留记录）
+         stillBonded=true  且 certainty == AWAITING 且未到期                -> PENDING_IN_FLIGHT（新增值，保留记录、不恢复连接）
+         stillBonded=true  且 CONTRADICTED：读到仍配对与「明确拒绝」一致，矛盾消失，
+                                         按正常仍配对路径收口（恢复欠账）
+         到期：按当时读数收口（仍配对 -> 恢复欠账；已解绑 -> REMOVED）
+
+  P1-3  继承欠账时用当前代次重新包装 DeferredReconnect
+    -> 根因：beginBondRemoval 继承旧记录时，只继承了 deferredReconnect 布尔量；
+       endBondRemoval 组装 DeferredReconnect 时用 target + 当前代次，
+       等于把「旧欠账」升级成「用户新连接」的欠账，会给刚建立的新连接多安排一次重建。
+    -> PendingBondRemoval 增加 debtWishVersion（欠账原本所属的代次，落盘不落、
+       继承时原样传递），endBondRemoval 用 DeferredReconnect(target, record.debtWishVersion)。
+       代次不相等时欠账一律作废（用户换设备或改意愿后不补）。
+
+  P1-4  commit() 返回值被丢弃，写盘失败仍按「已保存」继续
+    -> 存储层：PendingBondRemovalStore.write(records): Boolean；
+       PreferencesPendingBondRemovalStore 直接返回 putStringBlocking 的结果。
+    -> 仓库层：beginBondRemoval(deviceAddress): Boolean —— 写失败时撤回窗口与内存记录
+       （若原本有旧记录，原样放回，不许让内存与磁盘打架），返回 false。
+    -> 调用层：MainViewModel 在写失败时抛 RecoveryRecordUnavailableException，
+       即「系统配对完全没被碰过」的安全状态；此时绝不调用 removeBond。
+    -> 用户可见：UnpairResultEvent 增加 recoveryUnavailable 标记，与「系统拒绝解绑」分开报告。
+       新增文案 unpair_device_aborted_no_recovery（四语齐全），文案明说
+       「本次解绑没有执行、配对仍然完好」，动作是「重新尝试」，
+       而不是把用户推去系统蓝牙设置手动删（手动删掉就再没有应用侧恢复依据）。
+
+二、对应行为测试（不是源码字符串断言）
+  - ConnectionRepositoryBondPersistenceTest 新增 3 例：
+    being still bonded cannot settle an accepted but unfinished removal（P1-2 AWAITING，
+      重启后仍配对 -> PENDING_IN_FLIGHT、不重连、记录保留；随后 BOND_NONE 才 REMOVED）
+    a missed broadcast cannot strand an awaiting record forever（P1-2 期限，
+      36s 时维持未定、61s 时按读数收口并恰好补一次重连）
+    a failed recovery record write aborts the removal before any system change（P1-4，
+      写失败返回 false、窗口与记录一并撤回、内存无残留记录）
+    另新增 controllable clock / confirmTimeout 注入；FakePendingStore 支持注入写失败。
+  - UnpairRecoveryPolicyTest 新增 2 例：
+    the two kinds of uncertainty are modelled separately（certaintyOf 五种组合）
+    the coordinator reports why an unsettled result is unsettled（lastCertainty 三态）
+  - PreferencesPendingBondRemovalStoreTest：原「不确定标记往返」改写为
+    「成因 + 时刻往返」；新增「写失败被上报」「写成功返回 true」两例。
+  - MainActivitySourcePolicyTest 新增 1 例：
+    only explicit user actions mark the connection start as user initiated（P1-1，
+      默认 false、标记只在显式 true 时带、RestoreAndConnect 段不得出现 userInitiated = true）
+    并在既有用例里补 beginBondRemoval 返回值检查 / unsettled = certainty / lastCertainty 断言。
+
+三、本轮验证（独立重跑，先清空 app/build/test-results/testDebugUnitTest 再解析 XML）
+  - build-i.ps1 -Task verify -> BUILD SUCCESSFUL（34s），含 testDebugUnitTest + lintDebug + assembleDebug
+  - 70 套件 / 575 用例 / 0 失败 / 0 错误 / 0 跳过（fix8 为 70/567，净增 8 用例）
+  - lint severity="Error" 计数 = 0（warning 77，fix8 基线 78）
+  - 候选包 outputs/shuangqiao-demo-2026-11-10-fix9.apk（-Task demo，demo 变体）
+    4,105,670 B，SHA-256 d34d9f049f78fe85a901824163e24dd3b3a3437e9a702465950f36962770a1ce
+  - dex 核查（Python zipfile 直接扫，不用 strings）：
+    putStringBlocking=4、PENDING_CONFLICT=2、PENDING_IN_FLIGHT=2、certaintyOf=1、
+    lastCertainty=1、debtWishVersion=2、bondRemovalConfirmTimeout=1、
+    RecoveryRecordUnavailable=3、unpair_device_aborted_no_recovery=2、extra_user_initiated=2。
+    fix8 包内 PENDING_IN_FLIGHT / certaintyOf / lastCertainty / bondRemovalConfirmTimeout 均为 0。
+  - 隐私底线复核：AndroidManifest 仍无 INTERNET 权限（0 处）。
+
+四、仍明确未闭环（诚实边界）
+  - 仍是 JVM 模拟：「新 repository 实例 + 共享假存储」代表进程重建；P1-1 也仍只到
+    repository 的入参契约 + 界面源码调用点，没有跑真实 Android Service / Activity 生命周期。
+    「onResume 自动恢复」的真实触发时序没有真机验证。
+  - 期限（60s）是按「一次系统解绑的异步落地时间」估的经验值，没有真机测量支撑；
+    真机上如果系统删配对耗时超过 60s，会按当时的「仍配对」读数收口 —— 结果是恢复欠账，
+    不会漏连，但可能多一次无谓重建。这一点未真机验证。
+  - 服务层动作（stopSelf / 清 lastDeviceStore / 读 bondedDevices）依旧只靠代码路径与
+    仓库返回值契约；Android Service 在 JVM 单测里覆盖不到。
+  - 写盘失败的端到端表现（真机上 SharedPreferences.commit() 返回 false 的场景、
+    以及文案弹窗的实际观感）未验证；只在仓库层与存储层各测了返回值契约。
+  - UI 状态同步仍未验证（沿用前两轮口径：待真机验证）。
+  - 未安装 fix9、未卸载、未 pm clear、未删真实配对、未操作手机；
+    真机仍装 acceptance f54c80de…957b。
+  - HEAD 仍 ab012b8，fix9 改动留工作树未提交。
+
+================================================================================
+【补记】fix10 第一步：统一状态模型（2026-11-10 凌晨，**未出包、未接线**）
+================================================================================
+fix9 复审判定「四条 P1 尚未全部闭环」，并明确建议：不要继续按单个分支追加守卫后立
+即出 fix10，应先把解绑操作的状态、可靠证据、持久化成功/失败、用户意愿变化和恢复触发
+画成一套统一状态模型，再按交错做行为测试。本轮按该建议执行第一步。
+
+一、为什么不再打补丁（根因）
+  证据没有分级：「配对列表里没有它」与「系统广播 BOND_NONE」被当成同一等证据，
+  于是任何一次读数都能收口；同时「时间」被当成证据（到期即成功）。
+  fix1→fix9 每次只补「某一条路径不该用弱证据」，只能一次补一个入口。
+
+二、产物（仅新增两个文件，既有文件一行未改，行为零变化）
+  - app/src/main/java/com/shuangqiao/ancsdetector/device/UnpairStateModel.kt
+    纯 Kotlin，无 Android 依赖、无 IO、无时间源（nowMillis 全部作为参数传入）。
+    BondEvidence（三档强度）/ UnpairPhase（IDLE・WINDOW_OPEN・AWAITING_STRONG・
+    NEEDS_USER・BONDED・REMOVED）/ PendingEffect・DeferredEffect（终态后的副作用及其归属）/
+    UnpairAction（PERSIST・READ_STRONG_EVIDENCE・SCHEDULE_DEADLINE・FORGET_DEVICE・
+    RESTORE_DEBT・ASK_USER）/ UnpairStateModel 七个转移函数
+    （onRequestRemoval / onWindowClosed / onEvidence / onDeadline / onRestore / onUserRetry /
+    onUserConnect / onEffectApplied）/ UnpairPersistPolicy（写盘失败四开关）。
+    注：本文件在审查后已升为 v2（见下一节），内部实现与 v1 不同，此处仅记产物清单。
+  - app/src/test/java/com/shuangqiao/ancsdetector/device/UnpairStateModelTest.kt
+    v2 共 35 例（v1 为 20 例，已按 v2 API 全部重写）。
+
+三、三条铁律
+  1. 证据分 STRONG / WEAK / NONE 三档，**只有 STRONG 能离开「结论未定」**。
+     STRONG = BOND_NONE / BOND_BONDED 广播，或对具体地址直读 bondState。
+     WEAK = 配对列表有/无（异步解绑进行中天然滞后）。
+  2. 时间不是证据。期限（60s，可注入）只发 READ_STRONG_EVIDENCE + SCHEDULE_DEADLINE；
+     直读上限 2 次仍无强证据 → NEEDS_USER（ASK_USER，不报成功、不清记忆）。
+  3. 写盘失败分级：WINDOW_OPEN 失败 → allowedToProceed=false（禁止调用系统解绑）；
+     后续任一阶段失败 → allowedToProceed=true 但 canReportSuccess=false、canForgetDevice=false；
+     v2 起另加 canStopConnection，把"停掉无效链路"与"不清持久记忆"分开判。
+
+四、四条 P1 的落点
+  - P1-1：取消「certainty 三态」这一层，改为「结论强度」×「requestMayHaveBeenSent」两个独立量。
+    弱证据穷举（LIST_ABSENT / LIST_PRESENT / IN_FLIGHT / UNREADABLE 连读 5 次）不改变阶段。
+  - P1-2：到期动作清单里不出现 FORGET_DEVICE / RESTORE_DEBT（有用例断言）。
+  - P1-3：记录创建即 requestMayHaveBeenSent=true；onRestore 读到 WINDOW_OPEN 一律退化为
+    AWAITING_STRONG；重试继承 debt / debtWishVersion（旧代次）/ awaitingSinceMillis（不重新计时）。
+  - P1-4：UnpairPersistPolicy.onFailure(phase) 三开关分开判，四个阶段逐条有测试。
+
+五、验证（清空 test-results 后独立解析 XML）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL（43s）
+  - 71 套件 / 595 用例 / 0 失败 / 0 错误 / 0 跳过（fix9 为 70/575，净增 1 套件 20 用例）
+  - lint severity="Error" = 0
+  - 变异检验（已回滚，用于证明测试非空转）：
+    ① 把「只有 STRONG 能收口」放宽为「只有读不到不能收口」→ 2 条用例变红；
+    ② 把 onRestore 的 requestMayHaveBeenSent 改回 false → 1 条用例变红。
+  - 未生成 APK；HEAD 仍 ab012b8；未安装/未卸载/未 pm clear/未删配对/未操作手机。
+
+六、待 Codex 判的两点
+  1. 直读 bondState 与 BOND_NONE 广播同源，是否可算独立强证据；
+     若不可，CONTRADICTED 记录将没有任何自动收口路径，只能直接进 NEEDS_USER。
+  2. NEEDS_USER 是否允许「半悬空」（继续拦自动连接、放行用户主动连接、界面给重新核对），
+     还是必须给用户「已在系统里确认删除 / 仍配对」的二选一来收敛记录。
+
+七、尚未做（等模型被认再动）
+  Service 自调度（coroutine delay，不靠广播碰运气）、reconcile 接直读、
+  UI NEEDS_USER 态与四语文案、ConnectionRepository 改为按模型调用。
+  在此之前仍不建议装机做真实解绑。
+
+================================================================================
+[fix10 第二步] 统一状态模型 v2 —— 按《统一解绑状态模型审查结论》补齐 P1-1~P1-4
+**（本节记录 v2 的做法，其中 P1-1/P1-3 与 onUserConnect 三处已被 v3 推翻，见下一节）**
+时间：2026-11-10    状态：模型已改，**仍未接线、未出包**
+================================================================================
+
+审查结论是「方向正确，但目前还不能接线」，并明确不批准接入 ConnectionRepository、
+Service 或 UI，不生成真实解绑测试包。本轮只改模型与其行为测试，既有生产文件一行未改。
+
+一、四个 P1 的落点（都改在模型里，不是改调用方）
+  P1-1 窗口结论绕过证据
+    - 删除 WindowOutcome 枚举。onWindowClosed 现在只接收一次**读数**（BondEvidence），
+      由模型按强度裁决；弱证据一律退回 AWAITING_STRONG。
+      签名：onWindowClosed(state, evidence, requestAccepted, currentWishVersion,
+                          currentAddress, nowMillis)
+    - requestAccepted 退化为纯事实标记（只写 requestMayHaveBeenSent），不参与裁决。
+    - 用例：window closed with weak evidence stays awaiting（4 种弱证据逐个）；
+            window closed with weak evidence cannot forget the device or restore a reconnect。
+
+  P1-2 终态写盘后、副作用前崩溃漏执行
+    - 新增 PendingEffect{NONE,FORGET_DEVICE,RESTORE_DEBT} 与 DeferredEffect(effect,address,
+      wishVersion)，作为 UnpairState 的字段**一起落盘**。终态先落盘、副作用后执行；
+      崩在中间时记录里带着"这件事还没做"。
+    - onRestore 见 hasPendingEffect 就先重放副作用，不重新裁决结论；
+      onEffectApplied 消费记录（requiresDurableState=false，因为状态本身已落盘）。
+    - 幂等声明：FORGET_DEVICE 对同一地址重复执行 == 一次（幂等）；
+      RESTORE_DEBT 重放时带 wishVersion，连接层按 (地址, 代次) 去重，不会连两次。
+    - 用例：crash before the terminal write（无可重放）；
+            crash after the terminal write and before the effect（重放出 FORGET_DEVICE，
+            且不要求再落盘）；crash after the effect and before the marker is cleared
+            （再重放一次仍安全，标记清掉后不再动作）；
+            applying the effect twice（第二次无动作）；a new window does not inherit
+            the previous episode effect。
+
+  P1-3 用户新意愿与迟到证据互相覆盖
+    - onEvidence 增加归属参数 evidenceAddress / evidenceWishVersion，逐条判：
+      地址对不上 → 作废；读数发起时的代次早于当前请求代次 → 作废（它回答的是上一个问题）。
+    - FORGET_DEVICE 的地址取自**记录**而不是"当前目标"，所以迟到证据最多清掉它自己那台；
+      不存在"清掉刚换上的新设备"这条路径。
+    - RESTORE_DEBT 的三个条件：同地址 + 欠账代次 >= 当前意愿代次 + 记录仍活跃。
+      用户解绑后又主动连过（新代次）→ 重连已经发生 → 欠账视为已消费，不再补第二次。
+    - onUserConnect 显式建模两种交错：同设备 → 记录保留、欠账由这次主动连接消费；
+      （**v3 已改**：点击不再结账，改为登记认领 + 等接管结果，见下一节决策 1）
+      另一设备 → 记录与欠账原样保留，不动新设备。
+    - onRestore 重放 RESTORE_DEBT 前重新裁决，用户已换设备或已有更新意愿 → 丢弃而非乱连。
+    - 用例：late evidence for another device / for an older wish / about the old device
+            never forgets the new target / user connect on the same device consumes the debt /
+            on another device keeps it / a debt superseded by a newer wish is dropped /
+            an owed debt is restored exactly once / a debt is never restored to another
+            device / two restore-drop 用例。
+
+  P1-4 重试完整流程重置等待起点
+    - enterAwaiting 的起点取已有值：since = if (awaitingSinceMillis > 0) 已有的 else now。
+      重试、二次窗口关闭、进程重建都不能把期限往后推。
+    - 起点已过期时 nextCheckAtMillis 落在过去 → 下一次检查立刻要一次直读（不是重新数 60 秒）。
+    - onUserRetry：不动起点；strongReads = max(已有,1)；nextCheck = now + 10s，
+      10s 内连点直接返回（防重复直读）。
+    - 跨进程契约：只依赖记录里的绝对值（awaitingSinceMillis / nextCheckAtMillis /
+      strongReads），不依赖内存代次；重启**不重置** strongReads（否则杀进程就是绕过轮询上限）。
+    - 用例：retry keeps the original awaiting start / a second window close does not reset
+            the awaiting start / a stale awaiting start fires the deadline immediately /
+            retry twice in a row only reads once / retry refuses a record for another device /
+            restore re-anchors the deadline from the persisted start not from now /
+            restore does not reset the strong read budget。
+
+二、审查意见里另外两条也落了
+  - 「停掉无效 GATT」与「不清持久记忆」分开建模：PersistOutcome 新增 canStopConnection。
+      WINDOW_OPEN 失败 → allowedToProceed=false（不碰系统配对）；
+      AWAITING_STRONG / NEEDS_USER 失败 → 可继续、可停链路、但不可报成功、不可清记忆；
+      BONDED 失败 → 链路保留；REMOVED 失败 → 可停链路、仍不可清记忆。
+  - 系统读数不可用不误清记忆：UNREADABLE 是 NONE 强度，永远不能收口（有用例）。
+
+三、验证（清空 test-results 后独立解析 XML，不信自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL（2m11s）
+  - 71 套件 / 610 用例 / 0 失败 / 0 错误 / 0 跳过（上一步 71/595，净增 15 用例）
+    UnpairStateModelTest 单文件 35 例（上一步 20 例）
+  - lint severity="Error" = 0（warnings 77，与上一步一致，无新增）
+  - 变异检验四次（每次改一处、跑全量、立刻回滚；用于证明测试非空转）：
+    ① 窗口收口门槛从 STRONG 放宽为「非 NONE」→ 3 条变红
+       （weak evidence stays awaiting / cannot forget or restore / a second window close
+         does not reset the awaiting start）
+    ② enterAwaiting 的起点改成 nowMillis → 1 条变红（a second window close does not reset…）
+    ③ onRestore 跳过副作用重放 → 5 条变红（两个 crash-after 用例 + 三个 pending effect 用例）
+    ④ 欠账裁决退化成只看 state.debt → 2 条变红（superseded / another device）
+  - 未生成 APK；HEAD 仍 ab012b8；未安装/未卸载/未 pm clear/未删配对/未操作手机。
+  - 唯一未覆盖：Service 级调度与 UI 渲染仍无测试（模型不接线，本就不该有）。
+
+四、需要 Codex 判的（接线前）
+  1. 「同设备 + 新代次 → 欠账视为已消费」这个裁决是否成立；若成立，debt 就永远不需要
+     "等下一次连接再补"，可以被 onUserConnect 直接清掉（本模型已按此实现）。
+  2. 迟到强证据关于**旧设备**时，是否允许它给旧记录收口（并只清旧设备记忆）——
+     本模型允许；若认为这类记录必须一律进 NEEDS_USER，改 settle 一行即可。
+  3. 重试不重置起点后，"用户点重新核对"实际只买到一次有界直读 + 至多 MAX_STRONG_READS
+     次自动直读；是否接受这个偏严的语义（vs 允许重试续 60s）。
+  4. 副作用"恰好一次"目前靠：FORGET_DEVICE 幂等 + RESTORE_DEBT 的 (地址,代次) 去重。
+     若连接层没有这个去重键，需要先补连接层，否则重放会连两次。
+     复审答复：**不能作此保证**，现有连接代次是进程内状态，跨进程不可比。见下一节决策 4。
+
+================================================================================
+[fix10 第三步] 统一状态模型 v3 —— 按《解绑状态模型 v2 复审结论》重做
+时间：2026-11-10    状态：模型已改，**仍未接线、未出包、未做真实解绑**
+**v4 追注：本节有四处已被下一节推翻，阅读时以下一节为准 ——
+①「accepted 仍读到 bonded 不收口」在 WINDOW_OPEN 时会永久卡窗（v4 P1-1）；
+② 重试会把上一请求仍 IN_FLIGHT 的事实抹掉（v4 P1-2）；
+③ 守卫结果与完成回执不带操作身份，旧回执能放行/清掉新动作（v4 P1-3）；
+④ 认领未回执时就把 debt 清成 false，进程退出后恢复责任无归属（v4 P1-4）。**
+================================================================================
+
+复审结论为「暂不批准接线、出包或真实解绑验收」，并要求按五步顺序处理。本轮只改模型与测试。
+
+一、四项决策的落地
+  决策 1（旧欠账能否被新意愿取代）
+    - onUserConnect **不再清欠账**。点击只登记认领（debtClaimWishVersion），
+      由连接层回喂 onConnectAttemptResult(wishVersion, tookOver) 才结账：
+      接管成功 → debt=false；接管失败 → 认领清除、欠账保留，
+      事务已终结时重新挂起一次带守卫的补连，事务未终结时只等它自己定论。
+    - 只动旧重连欠账，不动尚未确认的解绑事务，也不动待执行的清理动作。
+  决策 2（旧设备迟到强证据能否收口）
+    - 允许收口，但清记忆是**带守卫的比较后清理**：执行前必须重新直读该地址，
+      仍为未配对且意愿未变才执行；否则丢弃动作并把事务转 NEEDS_USER。
+    - 地址 + 操作身份 + 采样时刻 + 意愿代次四要素一起校验（见下 P1-2/P1-4）。
+  决策 3（重试不续 60 秒）
+    - 保留为默认策略。文档与 KD 明确：60 秒只是调度策略，不是系统保证，
+      更不是解绑完成的证据；界面不得承诺「60 秒内必有结论」。
+  决策 4（副作用能否靠 (地址,代次) 保证恰好一次）
+    - 不再宣称。改为「可恢复 + 重复执行安全 + 不漏执行」：
+      每次执行前过守卫，FORGET_DEVICE 幂等，RESTORE_DEBT 由守卫比较目标与意愿再决定是否执行。
+
+二、复审点出的五个 P1
+  P1-1 BOND_BONDED 被直接当成事务结束
+    - 新增 RemovalAcceptance{NOT_SENT, IN_FLIGHT, REJECTED} 与 UnpairState.acceptance。
+    - settle 规则拆开：NONE_CONFIRMED 永远收口（配对确实没了）；
+      BONDED_CONFIRMED **只在 acceptance != IN_FLIGHT 时**才算"解绑没成功"。
+      系统已接受时它只表示"还没落地"，事务保持 AWAITING_STRONG。
+    - requestMayHaveBeenSent 改为由 acceptance 派生的只读属性，不再单独落盘。
+    - 用例：accepted 仍读到 bonded 不收口 / 之后迟到 BOND_NONE 才收口 /
+      该序列跨进程重建仍成立 / rejected 读到 bonded 才收口。
+      **（v4 已改）** 上面第二句在窗口收场那条路径上是错的：窗口关闭时读到 bonded，
+      原实现只是"不收口"，但窗口已关，既没有读数入口也没有后续调度 —— 事务永久停在
+      WINDOW_OPEN。v4 改为转入 AWAITING_STRONG 并调度下一次直读，形成闭环。
+
+  P1-2 迟到证据对同一设备的新意愿保护不足
+    - 新增 BondReading(evidence, address, operationId, wishVersion, sampledAtMillis)
+      与 EvidenceOwnership{OURS, OTHER_DEVICE, OTHER_OPERATION, STALE_SAMPLE, SUPERSEDED_WISH}。
+    - 新增 EffectGuard{TARGET_STILL_UNBONDED, TARGET_STILL_CURRENT} 与
+      onEffectGuardChecked(satisfied)：清记忆与补重连都必须先过守卫。
+      守卫不成立 → FORGET_DEVICE 丢弃并转 NEEDS_USER；RESTORE_DEBT 丢弃并清欠账。
+    - 用例：另一设备的读数被拒 / 另一次操作的读数被拒 / 采样早于开窗被拒 /
+      更早意愿的读数被拒 / 守卫失败丢清理 / 守卫失败丢补连 / 重启后重放前先要守卫。
+
+  P1-3 新解绑请求无条件丢弃未完成副作用
+    - onRequestRemoval 在 existing.hasPendingEffect 时**拒绝开窗**（refused=true），
+      返回待补动作而不是把 deferred 清掉。
+    - 用例：有副作用时开窗被拒且操作身份不变 / 副作用跑完后可正常开窗。
+
+  P1-4 窗口结束缺少读数归属校验
+    - onWindowClosed 与 onEvidence 走同一个 ownershipOf()，同样要求 BondReading；
+      归属不符即 refused，窗口保持打开。
+    - 用例：窗口 A 收到 B 的证据被拒 / 同址旧采样被拒 / 外来操作身份被拒。
+
+  P1-5 重启重放缺实际执行证据
+    - **未闭环，且本轮不再声称闭环**：本模型只证明"模型会要求按身份与守卫动作"，
+      不证明连接层、设备存储与 GATT 真的做到原子比较与幂等。
+      这部分只能在接线时用端口实现 + 对应测试来证，需复审给出可接受的验证方式。
+
+三、验证（清空 test-results 后独立解析 XML）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL（1m36s）
+  - 71 套件 / 624 用例 / 0 失败 / 0 错误 / 0 跳过（v2 为 71/610）
+    UnpairStateModelTest 单文件 49 例（v2 为 35 例）
+  - lint severity="Error" = 0（warnings 77，无新增）
+  - 变异检验五次（每次改一处、跑全量、立刻回滚）：
+    ① settle 忽略 acceptance==IN_FLIGHT → 2 条变红
+    ② onWindowClosed 不校验归属 → 3 条变红
+    ③ onEffectGuardChecked 忽略 satisfied → 2 条变红
+    ④ onRequestRemoval 不再拒绝开窗 → 1 条变红
+    ⑤ keepDebt 去掉「无待确认认领」→ 1 条变红
+       （此项首次跑为绿：正常路径下"认领"必然伴随"代次被越过"，条件等价；
+        补了一条"调用方拿着连接前的旧意愿快照来收口"的用例后才变红。）
+  - 未生成 APK；HEAD 仍 ab012b8；未安装/未卸载/未 pm clear/未删配对/未操作手机。
+
+四、仍然没有答案的（请复审定，仍不建议接线）
+  1. P1-5 怎么验才算数：需要一个 UnpairEffectPort 之类的端口 + 假实现做契约测试，
+     还是直接进 Service 集成测试？前者能进 JVM，后者要真机。
+     **（v4 已获答复）** 先做 UnpairEffectPort 端口的 JVM 契约测试，再做 Android 层
+     集成验证，最后才真机受控验收。本步不动，见下一节「下一步」。
+  2. acceptance=IN_FLIGHT 时永远读不到结论的事务，最终停在 NEEDS_USER；
+     此时界面给用户的三个选项（重新核对 / 打开蓝牙设置 / 用户主动尝试连接）
+     是否需要模型再提供状态位，还是全部由 UI 侧自行组合。
+  3. 「守卫失败 → NEEDS_USER」是否过重：另一种选择是直接丢弃并保持 REMOVED/BONDED
+     原结论（不告诉用户）。本版选了保守方向。
+
+
+================================================================================
+[fix10 第四步] 统一状态模型 v4 —— 按《fix10 v3 模型复审结论》再修
+时间：2026-11-10    状态：模型已改，**仍未接线、未出包、未做真实解绑**
+================================================================================
+**v5 追注：本节有四处已被下一节推翻，阅读时以下一节为准 ——
+① 清完"连接认领"就返回，AWAITING_STRONG 会丢期限、WINDOW_OPEN 会停在窗口里（v5 P1-A）；
+② canRequestRecheck/onUserRetry 允许在窗口内改阶段，迟到的窗口收场会失去归属（v5 P1-B）；
+③ requestAccepted 是布尔，无法表达"调用后结果未知"（v5 P1-C）；
+④ 终态有未完成副作用时不允许用户重新核对，且自动守卫核对没有次数上限（v5 P1-D）。**
+
+复审结论仍为「暂不批准接线或真实解绑验收」，并要求先在纯模型中补齐四处交错，
+尤其先解决 WINDOW_OPEN 卡住与重试丢失旧 IN_FLIGHT 事实。本轮只改
+UnpairStateModel.kt 与其单测，其它文件未动。
+
+一、三个决策问题的落地
+  决策 1（P1-5 怎么验）
+    - 按答复分三步，本步只做第 0 层：先把模型收敛到"可以对着端口写契约测试"的程度。
+    - 顺序记死：UnpairEffectPort 端口 + 假实现 JVM 契约测试 → Android 层集成验证
+      → 最后才真机受控验收。**（v5 已做完第一步）** 端口与假实现、契约测试、模拟编排
+      测试都在 v5 落地，见下一节；Android 层集成与真机仍未开始。
+  决策 2（NEEDS_USER 的三个选项由谁派生）
+    - 不写进持久业务状态。模型只提供只读判定 canRequestRecheck(nowMillis)，
+      其余由 UI + 运行环境组合。
+      **（v5 已改）** 原判定"= 已过 nextCheckAtMillis 且未在途副作用"有两处错：
+      窗口内也会返回真（会抢走窗口结论，v5 P1-B）；终态有副作用时反而返回假
+      （提示了用户却不给按钮，v5 P1-D）。现在的规则见下一节。
+  决策 3（守卫失败不许合并成一个布尔）
+    - 引入 GuardOutcome{SATISFIED, TARGET_SUPERSEDED, INCONCLUSIVE, CONTRADICTED}：
+      TARGET_SUPERSEDED → 静默丢弃旧动作（用户已经换目标了，不必打扰）；
+      INCONCLUSIVE        → 保留动作、转 NEEDS_USER、请用户重新核对；
+      CONTRADICTED        → 停止清理、转 NEEDS_USER（原结论被推翻，不能装作成功）。
+
+二、复审点出的四个 P1
+  P1-1 窗口结束时读到"仍配对"会永久卡在 WINDOW_OPEN
+    - 根因：v3 的 settle 只在 acceptance != IN_FLIGHT 时收口，窗口收场那条路径
+      既不收口也不安排下一次读数 —— 窗口已关，再无入口。
+    - 修法：BONDED_CONFIRMED + acceptance==IN_FLIGHT + phase==WINDOW_OPEN 时
+      调用 enterAwaiting(...)，转入 AWAITING_STRONG 并给出下一次直读的时刻。
+      已终结/非窗口路径维持"不下结论、不动 debt"。
+    - 用例：window closed with an accepted bonded reading leaves the window and waits
+      （并验证随后到达的 BOND_NONE 仍能正常收口，已形成闭环，不是换个地方卡住）。
+
+  P1-2 重试会丢掉上一请求仍 IN_FLIGHT 的事实
+    - 根因：onWindowClosed / onUserRetry 重建状态时把 acceptance 一律写成 NOT_SENT。
+    - 修法：RemovalAcceptance.combineWithNextRequest(accepted) 做单调合并，
+      IN_FLIGHT 为吸收态 —— 一旦系统可能已经受理，任何"新请求被拒"都不能把它降级；
+      同一事务内原本 IN_FLIGHT 的，重试后仍是 IN_FLIGHT。
+    - 用例：a retry keeps the accepted request in flight fact /
+      a fresh transaction after a rejected attempt starts from not sent
+      （防止修成"永远 IN_FLIGHT"的反向错误）。
+
+  P1-3 守卫结果与完成回执不带操作身份
+    - 根因：onEffectGuardChecked(state, satisfied) / onEffectApplied(state) 只认状态，
+      不认是"哪一次操作的哪一份副作用"，旧回执能放行或清掉新动作。
+    - 修法：新增 EffectTicket(operationId, effect, address, wishVersion)，
+      DeferredEffect.ticket() 生成；两个入口都先比对 ticket，
+      不等则 refused=true 且状态原样返回，不做任何清理。
+    - 用例：a stale guard result cannot release a newer effect /
+      a stale completion receipt cannot clear a newer effect。
+
+  P1-4 认领未回执时就把 debt 清成 false
+    - 根因：认领即清欠账，进程在"已认领、未回执"之间退出后，恢复责任失去归属；
+      v3 还用 wishVersion==0L 当"无认领"哨兵，而 0 是合法代次。
+    - 修法：新增 debtClaimPending: Boolean + debtClaimWishVersion，
+      认领期间 keepDebt 保持为真、不自动挂补连；onRestore 遇到悬空认领时
+      保留欠账与恢复责任等连接层回答。哨兵彻底去掉。
+    - 用例：a pending claim keeps the debt until the connection layer answers /
+      a restore without the connection answer keeps the recovery responsibility /
+      a wish version of zero can still carry a debt。
+
+三、复审 §三 的证据来源边界
+  - 蓝牙广播天然不带 operationId：模型不提供"收到广播即贴当前 ID"的入口，
+    广播只能经 onEvidence 走 ownershipOf()，身份不符一律 STALE/OTHER_OPERATION。
+  - AOSP 服务不可用路径可能返回 BOND_NONE：BondReading 增 serviceAvailable，
+    effectiveEvidence 在服务不可用时把 NONE_CONFIRMED 降级为 UNREADABLE，
+    保证"读不到"绝不等于"没配对"。用例：
+    an unbonded reading taken while the bluetooth service is down does not settle。
+
+四、验证（清空 test-results 后独立解析 XML）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL（1m51s，exit=0）
+  - 71 套件 / 634 用例 / 0 失败 / 0 错误 / 0 跳过（v3 为 71/624）
+    UnpairStateModelTest 单文件 59 例（v3 为 49 例）
+  - lint severity="Error" = 0（warnings 77，与 v3 持平，无新增）
+  - 变异检验六次（每次改一处、跑全量、立刻回滚、grep MUTATION 确认无残留）：
+    ① settle 恢复 v3 行为（窗口读到 bonded 不收口也不等） → 2 条变红
+    ② onWindowClosed 重试时把 acceptance 重置为 NOT_SENT → 1 条变红
+    ③ onEffectGuardChecked 不校验 ticket → 1 条变红
+    ④ onEffectApplied 不校验 ticket → 1 条变红
+    ⑤ keepDebt 去掉「无待确认认领」 → 3 条变红
+    ⑥ BondReading.effectiveEvidence 忽略 serviceAvailable → 1 条变红
+  - 未生成 APK；HEAD 仍 ab012b8；未安装/未卸载/未 pm clear/未删配对/未操作手机。
+  - 未接线：本步只改 UnpairStateModel.kt 与其单测两个文件（已用 mtime 核对），
+    service/AncsConnectionService.kt、bluetooth/ConnectionRepository.kt、
+    device/UnpairRecoveryPolicy.kt、device/PreferencesPendingBondRemovalStore.kt
+    以及 MainViewModel.kt 本轮零改动。
+
+五、请复审判定（仍不建议接线）
+  1. 窗口收场转 AWAITING_STRONG 时调度一次直读 —— 这条"自动多读一次"是否接受？
+     另一种更保守的做法是直接进 NEEDS_USER 让用户点重新核对（少读一次，多一次打扰）。
+  2. GuardOutcome.CONTRADICTED 目前也进 NEEDS_USER，且不清 debt。
+     是否需要再区分"原结论被推翻但配对仍在"与"配对已没、只是结论下错"两种文案。
+  3. P1-5 的第 0 层是否达标：现在模型可被端口契约测试直接驱动，
+     但端口方法签名（readBond / forgetDevice / requestRemoval 的返回值语义）
+     需要复审先给边界，否则测试会围着实现写。
+================================================================================
+[fix10 第五步] 模型 v5 + 端口契约 + 模拟编排 —— 按《fix10 v4 复审结论》一批做完
+时间：2026-11-10    状态：**仍未接入真实系统解绑、未装机、未删除配对**
+================================================================================
+
+本轮把复审要求的三件事合成一批做完：P1-A~D 的模型与反例测试、四个端口的契约与假实现
+测试、服务生命周期/持久化失败/旧回执/进程重建的模拟编排测试。复审给了"不必一项一版"
+的授权，因此不再逐条候批。
+
+【v6 追注】本节有四处被《本批复审结论》推翻，正文已就地改写并标「→ v6」：
+① apply() 用 refused 间接表达"是否已可靠保存"；② 读数身份由调用方事后传参；
+③ 窗口读到"系统处理中"后无人推进；④ 执行副作用只查 canForgetDevice、不查守卫凭证；
+另 ⑤ 守卫把"活动地址为空"当成换了设备。详见 [fix10 第六步]。
+
+一、三个决定怎么落的
+  决定 1（先端口契约，再 Android 集成，最后真机）
+    - 已做：`device/UnpairEffectPort.kt` 四个端口 + 四种返回值分类 + 翻译层 + 守卫判定纯函数；
+      假实现 `FakeUnpairEffectPort` 记录**被调用的身份**；契约测试 14 例。
+    - 未做：Android 层集成（真实存储/Service 生命周期/广播/端口接线）与真机验收。
+    - 不再承诺"恰好一次"：`FORGOTTEN` 与 `ABSENT` 等价、`TAKEN_OVER` 与
+      `ALREADY_CONNECTED` 等价，由契约测试钉死。
+  决定 2（NEEDS_USER 不额外存状态位）
+    - 维持。canRequestRecheck 改成三段判定（见 P1-B/P1-D），三个按钮仍由 UI 派生。
+  决定 3（守卫失败按原因分治）
+    - 维持 GuardOutcome 四态。补充：TARGET_SUPERSEDED 静默丢弃（契约测试断言
+      **不出现 ask_user**）；INCONCLUSIVE 保留动作 + 有界自动重试；CONTRADICTED 丢弃并把
+      决定权交回用户。
+
+二、本批修的四个交错
+  P1-A 认领待回执时重建，丢了期限调度 / 窗口恢复
+    - 根因：onRestore 的认领分支清完认领就 return，只要求 PERSIST。
+      AWAITING_STRONG 不再有人排期限；WINDOW_OPEN 永远不会再关。
+    - 修法：抽出 reviveAfterRestore()，认领分支清完后**走同一条恢复路径**
+      （窗口 → AWAITING_STRONG + IN_FLIGHT + 期限；等待 → 重排期限；
+      待用户 → ASK_USER），并额外要求落盘。
+      → v6：reviveAfterRestore 保留；但编排器里"用 refused 判断能不能继续"被推翻，
+      apply() 改为返回 Boolean（本次状态是否已可靠保存），refused 只表示模型拒绝。
+    - 用例：restore of an open transaction with an unanswered claim keeps the deadline /
+      restore mid window with an unanswered claim still leaves the window
+      （并断言随后到达的 BOND_NONE 仍能收口）/
+      restore of a settled bond with an unanswered claim arms the reconnect once。
+
+  P1-B 窗口仍开着时，重新核对会偷走窗口结论
+    - 根因：canRequestRecheck 用 isActive（含 WINDOW_OPEN）；onUserRetry 把窗口改成
+      AWAITING_STRONG，之后迟到的 onWindowClosed 看到"窗口已关"，收场结果没人合并。
+    - 修法：窗口内 canRequestRecheck=false，onUserRetry 直接 refused，
+      并给出可理解的 reason。窗口收场路径不再被抢。
+      → v6：窗口内拒绝重查保留；但"窗口读到系统处理中就一直赖在窗口里"被推翻，
+      见 P1-C（onWindowReadInProgress + MAX_WINDOW_CHECKS）。
+    - 用例：a recheck inside the window is refused so the window keeps its conclusion
+      （并验证随后窗口照常收场）/ a recheck inside the window is refused by the runtime。
+
+  P1-C requestAccepted 是布尔，表达不了"调用后结果未知"
+    - 修法：新增 RemovalRequestOutcome{NOT_CALLED, ACCEPTED, REJECTED, UNKNOWN}
+      与 RemovalAcceptance.combineWithNextRequest(outcome)：
+      UNKNOWN → IN_FLIGHT（不得降级成拒绝）；NOT_CALLED → 原样不动；
+      REJECTED → 只有本事务从未被接受过才是 REJECTED。
+      onWindowClosed 的参数由 Boolean 换成这个枚举；另加只读 bondedIsConclusive。
+    - 用例：an unknown request result cannot be read as a rejection /
+      a request that was never made leaves the acceptance untouched /
+      a rejected retry does not overwrite an earlier accepted request。
+
+  P1-D 终态守卫不可判定时，用户点不到"重新核对"；自动核对无上界
+    - 修法：canRequestRecheck 增加 hasPendingEffect → true（终态也允许催），
+      onUserRetry 对准待执行副作用改走 CHECK_EFFECT_GUARD（带同一 EffectTicket），
+      并把 guardChecks 清零、重给期限；新增 guardChecks + MAX_EFFECT_RECHECKS=3，
+      自动核对用尽后 nextCheckAtMillis=0、只 ASK_USER，onDeadline 不再自己排期。
+    - 用例：a user recheck resolves the pending guard with the same ticket /
+      automatic guard rechecks are bounded / an inconclusive guard at a terminal phase
+      still schedules one recheck / a superseded guard drops the action without bothering
+      the user。
+
+三、端口与模拟编排（本轮新增文件）
+  - `device/UnpairEffectPort.kt`（生产，纯 Kotlin，无 Android 类型、无 IO）：
+    requestRemoval / readBond / forgetDevice / restoreConnection + BondReadResult
+    （Reading / InProgress / Unreadable）+ ForgetOutcome(5) + RestoreOutcome(4)
+    + toReading() 翻译 + UnpairGuardEvaluator 纯函数。
+    → v6 重写：readBond(request: BondReadRequest) 收身份在发起前固定的请求对象，
+      结果自带同一个 request；toReading() 不再收参；新增 BondReading.belongsTo(ticket)；
+      守卫改用 UnpairTargetContext(activeAddress, rememberedAddress, wishVersion)。
+    注释里写死两条实现约束：operationId/wishVersion 必须由端口在同一次取数里填，
+    不许调用方事后贴标签；serviceAvailable 必须保守取值。
+  - `FakeUnpairEffectPort`（测试）：四个口子可编程 + calls 流水记录身份。
+  - `UnpairEffectPortContractTest`（14 例 → v6 扩到 20 例）：逐条验"未知 ≠ 拒绝、处理中 ≠ 读数、
+    跳过 ≠ 完成、重复执行 ≠ 第二次副作用"，另含守卫四态表与翻译层。
+  - `UnpairSimulatedRuntime`（测试）：把模型+端口+落盘按真实顺序串起来，动作不自动执行，
+    由测试显式回喂；写盘失败按 UnpairPersistPolicy 降级，且**不许清记忆**（canForgetDevice
+    为假时 executeForget 被挡住）。
+    → v6：apply() 返回 Boolean；新增 passedTickets 凭证与执行前 evaluateNow 复核。 
+  - `UnpairSimulatedRuntimeTest`（12 例 → v6 扩到 19 例）：窗口内进程死亡、欠账不丢、写盘失败后重启
+    只能回到上一次持久快照、旧回执被拒、用户换目标静默作废、守卫不可判定 → 有界等待 +
+    用户催一次可用、窗口内催核对被拒、系统"处理中"时不关窗、认领跨重启保住责任、
+    接管失败重新挂账、接管成功不挂账。
+
+四、验证（清空 test-results 后独立解析 XML）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0（1m37s）
+  - 73 套件 / 672 用例 / 0 失败 / 0 错误 / 0 跳过（v4 为 71 套件 / 634 用例，本轮 +2 套件 +38 用例）
+    ｜UnpairStateModelTest 71 例（v4 为 59）｜PortContract 14 例｜SimulatedRuntime 12 例
+  - lint severity="Error" = 0（warnings 77，与前持平）
+  - 变异检验六次（改一处 → 跑全量 → 立刻回滚 → grep MUTATION 无残留）：
+    ① 认领分支退回"只落盘" → 3 条变红（P1-A 三条全中）
+    ② 窗口内放开重新核对 → 2 条变红
+    ③ UNKNOWN 降级成 REJECTED → 3 条变红
+    ④ 终态有副作用时不给催核对 → 2 条变红
+    ⑤ 自动守卫核对去掉上界 → 1 条变红
+    ⑥ 补连守卫把"已解绑"也放行 → 1 条变红（守卫四态表）
+  - 本轮只改 7 个文件（2 个生产、5 个测试），mtime 核对；服务层/连接仓库/偏好存储/
+    ViewModel 一行未动。HEAD 仍 ab012b8，未 commit，未出 APK，未操作手机。
+
+五、请复审
+  1. 端口方法签名是否够用：`readBond` 没有"连没连上"这一项，我按复审意见让
+     `restoreConnection` 自己用 ALREADY_CONNECTED 承接重复执行安全，而不是执行前多查一次。
+     如果要求守卫阶段就知道连接状态，需要加第 5 个方法。
+  2. `FORGOTTEN`/`ABSENT` 与 `TAKEN_OVER`/`ALREADY_CONNECTED` 的等价处理是否认可。
+  3. 模拟编排器目前是**测试代码**（不进产物）。若要求它变成生产编排层（Service 只做
+     IO、编排可单测），那是接线那一步的活，需要先定 Service 与编排层的边界。
+
+
+[fix10 第六步] 模型 v6 + 端口身份 + 编排闸门 —— 按《本批复审结论》一批做完
+时间：2026-11-10    状态：**仍未接入真实系统解绑、未装机、未删除配对、未 commit**
+================================================================================
+
+复审判定方向正确但"模拟编排本身还没守住安全条件"，四个 P1 全在编排/端口层。本轮仍是
+一个批次改完（四 P1 + 暂停场景），源码与报告在此固定，交一次整体复审。
+
+一、三个决定怎么落的
+  决定 1（readBond 不加"是否已连接"，但语义收紧）
+    - readBond 签名不变（仍不返回连接状态）。收紧落在两处：
+      · BondReadResult.Reading 自带 request，读数只能回答"这一次请求问的那台设备"；
+      · 契约测试新增 `a reading for another device is refused`，把
+        ABSENT ≡ FORGOTTEN 的前提（核对过目标与意愿）写成断言。
+    - ALREADY_CONNECTED ≡ TAKEN_OVER 的前提仍在 restoreConnection 一侧，
+      由 RestoreOutcome 的翻译层与守卫复核共同保证，执行前必过 evaluateNow()。
+  决定 2（等价关系有前提）
+    - 已按上条落地：等价只在"目标与意愿核对过"之后成立；未核对一律 INCONCLUSIVE，
+      不据此作出任何结论。
+  决定 3（同意可单测的生产编排层，但不许把模拟器原样提升）
+    - 四层职责写进注释与文档：端口实现（真实 IO）/ 编排层（可单测，无 Android 类型）/
+      Service（生命周期、广播、进程重建）/ UI（只读模型派生按钮）。
+    - 本轮**没有**把它提升为生产类：UnpairSimulatedRuntime 仍在 src/test。
+      提升动作放到接线批次，先把边界与 Service 契约定下来再做。
+
+二、本批修的四个编排 P1
+  P1-A 首次写盘失败仍会调解绑端口
+    - 根因：apply() 只在模型拒绝时置 refused，openWindow() 只查 lastRefused，
+      "写盘失败"与"模型拒绝"被混成一个信号。
+    - 修法：apply() 返回 Boolean proceeded（= 模型接受且状态已可靠保存）；
+      openWindow 先看 proceeded，为假记 request_skipped:state_not_durable 并直接返回，
+      端口调用在所难免地变成 0 次；refused 只表示模型拒绝，不再兼职"是否已保存"。
+    - 用例：a first persist failure calls no system port at all
+      （断言 port.removals()==0、lastRefused==false、phase 仍 IDLE）。
+    - 变异 ①：把 proceeded 换回 lastRefused → 1 条变红。
+
+  P1-B 读数身份可由调用方事后贴标签
+    - 根因：BondReadResult.Reading 不带地址/操作 ID，toReading() 由调用方传地址、
+      操作 ID、代次；feedReading() 又从当前 state 取身份，旧读数能被包装成新操作的读数。
+      UnpairGuardEvaluator 也不核验 reading 自身身份。
+    - 修法：新增 data class BondReadRequest(address, operationId, wishVersion, requestedAtMillis)，
+      读取**发起前**就固定身份；BondReadResult 三个子类都 override val request；
+      toReading() 不再接收任何参数；新增 BondReading.belongsTo(ticket) 三项比对；
+      UnpairGuardEvaluator 在判定链第 ④ 步先做 belongsTo，不符即 INCONCLUSIVE。
+    - 用例：a reading keeps the identity of the request that produced it /
+      a reading for an older operation cannot be relabelled as the new one /
+      a reading only belongs to the ticket it was requested for /
+      the guard table maps readings to the four outcomes。
+    - 变异 ②：删掉 belongsTo 检查 → 1 条变红。
+
+  P1-C InProgress 形成无人推进的窗口
+    - 根因：closeWindow() 读到 InProgress 直接 return，onDeadline() 又不推进 WINDOW_OPEN，
+      窗口永远悬着，谁也不会再来读。
+    - 修法：新增 UnpairState.windowChecks + MAX_WINDOW_CHECKS=3 + UnpairAction.RETRY_WINDOW_READ
+      + UnpairStateModel.onWindowReadInProgress()：未到上限 → acceptance=IN_FLIGHT、
+      windowChecks+1、重排 nextCheckAtMillis（PERSIST + SCHEDULE_DEADLINE）；
+      到上限 → enterAwaiting(IN_FLIGHT)，转"等一个确定读数"而不是继续赖在窗口里。
+      onDeadline() 增加窗口分支：到期且有 windowChecks → RETRY_WINDOW_READ；
+      未到期 → SCHEDULE_DEADLINE。窗口正常收场（REMOVED/BONDED）时把 windowChecks 清零。
+    - 用例：an in progress read does not close the window but does schedule a retry /
+      a window closed while the system keeps processing ends in a bounded wait /
+      a window read that later completes does settle /
+      a window that stays unreadable never claims success /
+      a window that keeps reporting progress ends in awaiting not in the window /
+      a pending window retry is actually scheduled。
+    - 变异 ③：上界判断改成 if (false) → 2 条变红。
+
+  P1-D 允许绕过守卫直接执行副作用
+    - 根因：executeForget() 只查 canForgetDevice（与"守卫已过"是两件事），
+      没证明本次动作过了与该 ticket 对应的守卫，跳过 resolveGuard() 也能调到假端口。
+    - 修法：三道闸门 + 一道复核
+      ① 必须是当前待执行动作（ticket 与 pendingEffect 一致）；
+      ② lastPersistOutcome?.canForgetDevice == false → forget_blocked_by_persist；
+      ③ ticket !in passedTickets → forget_without_guard（凭证只由 SATISFIED 写入，
+         CONTRADICTED/INCONCLUSIVE/TARGET_SUPERSEDED 一律移除）；
+      ④ 动手前 evaluateNow(ticket) 再核一次，不等则记 forget_recheck:<outcome>、
+         撤销凭证、把结论喂回模型，返回 null。executeRestore 同构。
+    - 用例：an effect cannot be executed without passing the guard /
+      an inconclusive guard does not authorise an execution /
+      a guard that passed is re-checked before the port is called /
+      a stale guard result cannot release a newly armed action。
+    - 变异 ④：删掉 passedTickets 检查 → 2 条变红；变异 ⑤：删掉执行前 evaluateNow → 1 条变红。
+
+三、同批补齐：暂停 ≠ 换设备
+  - 根因：UnpairGuardEvaluator 把 currentAddress == null 直接判成 TARGET_SUPERSEDED；
+    settle() 的 BONDED 分支用 sameTarget 判"还是不是我们的"，用户主动暂停（活动地址为空）
+    时会把欠账悄悄丢掉。
+  - 修法：把三件事拆开，新增 UnpairTargetContext(activeAddress, rememberedAddress, wishVersion)。
+    判定顺序即语义：
+      ① rememberedAddress 为空 → TARGET_SUPERSEDED（App 一台都不记得了）
+         → v7 修正：原来是"为空**或与 ticket 地址不符**"，那条会把"删非当前设备"判死。
+         详见 [fix10 第七步] 一。
+      ② wishVersion 前进 且 activeAddress 非空 且 与 ticket 地址不同 → TARGET_SUPERSEDED
+         （activeAddress 为空 = 用户在暂停，不是换了设备，不算作废）
+      ③ 读数为空 → INCONCLUSIVE
+      ④ 读数不属于本 ticket → INCONCLUSIVE
+         → v7 加强：这一条只比三项，同一事务两轮读取分不开；见 requestId。
+      ⑤ 才按守卫种类比证据（TARGET_STILL_UNBONDED: NONE→SATISFIED / BONDED→CONTRADICTED；
+         TARGET_STILL_CURRENT: BONDED→SATISFIED / NONE→CONTRADICTED，补连不许凭空造配对）
+    settle() 改为 stillOurs = target == null || currentAddress == null || sameTarget，
+    并在注释里写明"活动地址为空不等于用户换了设备"。
+  - 用例：a paused app is not treated as having switched to another device /
+    a paused device keeps its cleanup and does not touch the other device
+    （断言 forget:<addr>@<op>/1 出现且 forgets()==1，另一台设备零调用）/
+    a paused app keeps the owed reconnect when the transaction settles /
+    switching to another device still drops the owed reconnect。
+  - 变异 ⑥：stillOurs 退回 sameTarget → 1 条变红。
+
+四、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0（22s，47 up-to-date）
+  - 73 套件 / **689 用例** / 0 失败 / 0 错误 / 0 跳过（v5 为 672，本轮 +17）
+    ｜UnpairStateModelTest 75 例（v5 为 71）｜PortContract 20 例（v5 为 14）
+    ｜SimulatedRuntime 19 例（v5 为 12）
+  - lint severity="Error" = 0（warnings 77，与 v5 持平）
+  - APK：app-debug.apk 4,089,198 字节；dex 内可查到 v6 独有符号
+    onWindowReadInProgress / BondReadRequest / UnpairTargetContext / MAX_WINDOW_CHECKS，
+    确认包来自本轮源码（v5 的包不含 onWindowReadInProgress）。
+    **此包只是构建产物，不作为交付物、不安装。**
+  - 变异检验六次（改一处 → 跑全量 689 → 立刻回滚 → grep MUTATION 无残留，最终 no mutation left）：
+    ① 写盘失败仍调端口 → 1 条变红      ② 不核验读数身份 → 1 条变红
+    ③ 处理中无上界 → 2 条变红          ④ 跳过守卫凭证 → 2 条变红
+    ⑤ 执行前不复核 → 1 条变红          ⑥ 暂停当换设备 → 1 条变红
+    六次共命中 8 个不同用例，无一次"改了也不红"。
+  - 本轮只改 7 个文件（2 个生产：UnpairStateModel.kt / UnpairEffectPort.kt；5 个测试），
+    Service / 连接仓库 / 偏好存储 / ViewModel / Manifest 一行未动。
+    HEAD 仍 ab012b8，未 commit，未安装，未删除任何配对。
+
+五、记账方式调整（按复审要求）
+  - **核心验证码功能（v1 主链路）的稳定性验证与解绑功能分开记账。**
+    本文件此后只记解绑线；主功能（连接稳定性、漏通知、双击复制）的回归与长时验证
+    单独成账，不再与解绑共用一个进度条——避免一个高风险辅助功能持续拖住主功能收口。
+  - 解绑线当前定位不变：**内部开发候选**，不进真实解绑验收、不进 Beta。
+  - 未过门槛（与本轮无关，仍挂账）：① 连接稳定性证据不足；② 图标/首次向导真机验收
+    未走完整点击流程；③ 代码未收口（大量改动未提交）；④ 无 Release 签名包。
+
+六、请复审
+  1. P1-A 的验收条件（注入首次写盘失败 → 端口调用 0 次）已由变异 ① 反证；
+     是否还需要在编排层暴露一个"保存失败"的显式计数供 Service 上报？
+  2. P1-C 现在的上限是 3 次、间隔沿用 STRONG_READ_RETRY_MILLIS。这个上界是经验值，
+     真机没有测量过；是否需要改成"按经过时间封顶"而不是"按次数封顶"？
+  3. P1-D 的 passedTickets 是**内存凭证**，进程重建后必然为空——即重建后第一次执行
+     一定要重新过守卫。我认为这是正确方向（宁可多问一次系统），请确认。
+  4. 暂停场景现在按"App 记住的设备"判定归属。`rememberedAddress` 的真实来源
+     ~~应该是 PendingBondRemovalStore 里的记录~~ —— **这条写错了，已在 [fix10 第七步]
+     一 纠正**：PendingBondRemovalStore 存的是"正在核对的旧解绑目标"，不能当设备记忆；
+     权威来源是 `LastDeviceStore`，暂停/意愿来源是 `ConnectionIntentStore`。
+
+
+[fix10 第七步] 身份与暂停的交错收口（v7）—— 按《本批复审结论》一批做完
+时间：2026-11-10    状态：**仍未接入真实系统解绑、未装机、未删除配对、未 commit**
+================================================================================
+
+复审认可方向，但指出三处"身份与暂停状态的交错"还没守住，另有四项决策要落地。
+本轮仍是一批改完：四决策 + 三 P1 + 端口契约同步，然后统一回归、统一复审。
+
+一、决策 4 先纠一个事实错误（我上一轮写错了来源）
+  - 上一轮我在"请复审"里说 rememberedAddress 应来自 PendingBondRemovalStore。**这是错的。**
+    PendingBondRemovalStore 存的是"正在核对的旧解绑目标"，它只说明"哪笔账还没算完"，
+    与"App 现在记着哪台设备"是两件事。
+  - 三件事的来源已在 UnpairTargetContext 的注释里写死，代码层面不共享字段：
+      · rememberedAddress ← `LastDeviceStore`（权威设备记忆，`SavedDevice.address`）
+      · autoConnectPaused / wishVersion ← `ConnectionIntentStore`
+        （`isAutoConnectWanted()` / `isPausedByUser()`）
+      · 正在核对的旧解绑目标 ← `PendingBondRemovalStore`，**不参与**这个判据
+  - 需要单列的三条验收（已写成测试，见三、四）：暂停 A 且 A 迟到解绑 / 切到 B 后 A 迟到解绑 /
+    存储读不到（rememberedAddress 为空）。
+
+二、决策 1：写盘失败要给结构化结果，不只是日志
+  - 新增 `UnpairRunOutcome`（生产、纯 Kotlin）：
+      PROCEEDED / NOT_SAVED(phase, diagnostic) / REFUSED(reason)
+    `NOT_SAVED.userMessage` 是固定文案「暂时无法安全保存操作，本次没有执行解绑，请稍后重试。」，
+    `diagnostic` 只进日志，**不含**设备地址、验证码、通知正文。
+  - 编排层 `apply()` 直接把结构化结果返回；`openWindow()` 现在是三个结果的返回值，
+    `NOT_SAVED.phase` 表示"本想进入但没存住"的那一步（诊断用），当前 state 仍是原阶段。
+  - 按复审要求**没有**为此新增持久计数。
+  - 用例：`a not saved run returns a message the user can act on`（断言文案非空、不含地址与"验证码"、
+    端口调用 0 次）+ `a first persist failure calls no system port at all`。
+
+三、决策 2：处理中有界 —— 次数与经过时间同时约束
+  - `UnpairState.windowFirstCheckAtMillis`（只写一次）+ `MAX_WINDOW_WAIT_MILLIS = 45_000L`。
+  - `onWindowReadInProgress`：`checks >= MAX_WINDOW_CHECKS || waited >= MAX_WINDOW_WAIT_MILLIS`
+    任一成立就 `enterAwaiting(IN_FLIGHT)`，停止自动轮询。
+  - 注释与文案都不承诺"到点必有结论"，也不把它当解绑完成的证据。
+  - 用例：`a window stops retrying once the total wait is too long`（模型）/
+    `a window stops polling once the wait exceeds the limit`（编排）。
+
+四、三个交错 P1
+  P1-A 暂停 ≠ 换设备，也 ≠ 允许补连
+    - 根因：UnpairTargetContext 只有活动地址/记忆地址/代次，没有"用户是否暂停"。
+      RESTORE_DEBT 守卫可能返回 SATISFIED，于是端口一执行就替暂停用户重连。
+    - 修法：
+      · Context 增加 `autoConnectPaused`；
+      · 新增 `GuardOutcome.PAUSED_BY_USER`：留待办、留欠账、不执行、不排期、不弹窗；
+      · 新增 `UnpairState.effectHeldByUser`，`onDeadline` 见到它就**不再自动核对**；
+        否则暂停期间每到一个期限就会自己轮询一次，等于反复打扰；
+      · `onUserConnect` 在水印为真时立刻重排一次 CHECK_EFFECT_GUARD（用户主动连接 = 恢复意图），
+        `onUserRetry` 同样解除水印；
+      · 清已解绑设备的记忆**不受暂停影响**（暂停不影响"把历史清干净"）。
+    - 用例：`a paused user never gets an automatic reconnect`（断言端口 0 次、待办与欠账都在、
+      不出现 ask_user）/ `a paused user still gets its stale cleanup done` /
+      `resuming auto connect releases the held reconnect` /
+      `a paused device holds its reconnect until the user comes back`（含期限到点不打扰）/
+      `a held reconnect is not polled on the deadline` /
+      `a paused user holds the reconnect instead of dropping it` /
+      `resuming auto connect re-arms a held reconnect`。
+
+  P1-B 读数有请求身份，但仍证明不了"就是这次读取"
+    - 根因：`belongsTo(ticket)` 只比地址、操作 ID、意愿代次。同一事务内两轮读取这三项完全相同，
+      较早的读数迟到时仍会被后一次守卫接受。`InProgress` 还在 closeWindow/feedReading 里
+      直接推进当前窗口，根本没核它带的 request 属不属于这个窗口。
+    - 修法：
+      · `BondReadRequest.requestId`：每次读取发起前分配单调序号（编排层从 1 开始，永不为 0）；
+      · `BondReading.requestId` + `belongsTo(request)`：守卫先比三项，再比请求序号；
+      · `UnpairGuardEvaluator.evaluate` 新增必填参数 `expected: BondReadRequest`，
+        不再允许"事后造一个请求对象"；
+      · 编排层 `closeWindow()` 记下 `windowRequest`，`feedReading()` 先按序号丢弃迟到读数，
+        `InProgress` 必须与 `windowRequest` 全等才允许推进窗口；
+      · 端口返回的 `result.request` 与实际请求不等时，直接当作"没有读数"。
+    - 用例：`a reading from an older request cannot satisfy the guard`（**直接钉住守卫**，
+      不靠编排层兜底）/ `an older reading cannot pass the guard for a newer read` /
+      `an old in progress reading cannot advance the current window`。
+    - 说明：这条测试是**变异检验逼出来的**。第一次做变异 ②（删掉 belongsTo(expected)）时
+      测试全绿——因为只测了编排层拦截。补上守卫直测后重做变异，才变红。见六。
+
+  P1-C 模拟编排把待删设备当成"当前设备"
+    - 根因：`openWindow(address)` 一进来就 `currentAddress = address; rememberedAddress = address`。
+      现实里"删 B 的配对"不代表用户从 A 切到了 B，模拟环境因此掩盖了删非当前设备的所有交错；
+      写盘失败时上下文也已经被改掉，尽管事务状态仍是 IDLE。
+    - 修法：`openWindow` **只登记事务目标**；上下文另给三个显式入口：
+      `enterDevice(address, wish)` / `pauseAutoConnect()` / `resumeAutoConnect(address, wish)`。
+      测试 helper 全部改成显式预置，不再依赖隐式改写。
+    - 用例：`removing another device does not take over the current one`（断言清的是 B、A 零调用）/
+      `a refused removal for another device leaves the current context alone` /
+      `a persist failure for another device leaves the current context alone` /
+      `a first persist failure leaves the current device untouched`。
+
+  ★ 顺带修掉一个被拆开后才暴露的真 bug
+    把 rememberedAddress 与事务目标拆开后，守卫第 ① 步"记的不是这台就作废"会把
+    **删除非当前设备**判死：用户当前是 A、去删已配对的 B，rememberedAddress 是 A ≠ B。
+    但这两件事的区别是：删 B 是用户刚下的指令，而"切到 B 后 A 的旧账"是历史遗留。
+    现在改成：
+      ① 只有 rememberedAddress 为空（一台都不记得）才作废；
+      ② 换设备由"意愿代次前进 + 活动目标是别人"判；
+      ③ 补连另加一条硬约束——活动目标只要不是这台，就不补（哪怕代次没前进）；
+         清记忆不受这条限制。
+    这样：删非当前设备 ✓、暂停后清历史 ✓、切走后不误停别人 ✓、不替别的设备补连 ✓。
+
+五、决策 3：内存凭证不能替代执行时的条件比较
+  - `passedTickets` 仍是内存态，重启后必为空（重建后第一次执行一定重过守卫），这是刻意的。
+  - 执行侧加强：`executeForget` / `executeRestore` 动手前都用**新分配的请求序号**再读一次、
+    再判一次守卫；不等则撤销凭证、把结论喂回模型、不调用端口。
+  - 端口契约新增：`ForgetOutcome.SKIPPED_WISH_CHANGED` 必须按"跳过"处理，不许报成功
+    （用例 `the port recompares intent when the forget actually runs`）。
+  - 端口注释已写死：真实实现在动手时**必须**再比较最新目标、意愿与操作身份，
+    守卫结果只是"排队时的快照"。
+
+六、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0（29s）
+  - 73 套件 / **707 用例** / 0 失败 / 0 错误 / 0 跳过（v6 为 689，本轮 +18）
+    ｜UnpairStateModelTest 79（v6 75）｜PortContract 29（v6 20）｜SimulatedRuntime 23（v6 19）
+  - lint severity="Error" = 0（warnings 77，与 v6 持平）
+  - APK：app-debug.apk 4,089,198 字节；dex 8,458,204 字节（v6 为 8,449,908），
+    含本轮独有符号 PAUSED_BY_USER / UnpairRunOutcome / MAX_WINDOW_WAIT_MILLIS
+    → 确认包来自本轮源码。**仅构建产物，不交付、不安装。**
+  - 变异检验六次（改一处 → 跑全量 707 → 立刻回滚 → grep MUTATION 无残留，最终 no mutation left）：
+    ① 写盘失败退回用 refused 判断 → 4 条变红
+    ② 守卫不比请求序号 → 1 条变红（★ 第一次做时是 **0 红**，见下）
+    ③ 补连忽略用户暂停 → 3 条变红
+    ④ 旧"处理中"也推进窗口 → 1 条变红
+    ⑤ 总等待上限失效 → 2 条变红
+    ⑥ 开窗顺手改写上下文 → 4 条变红
+  - **变异 ② 的价值**：第一次跑是 0 红，说明"旧读数"只在编排层被测到，守卫本身没人管。
+    补了 `a reading from an older request cannot satisfy the guard`（直接调纯函数、
+    设备/操作/意愿全对只有序号不对）之后重做变异，才变红。
+    这条正是复审"旧读数不得放行新守卫"要求里最容易被假绿通过的地方。
+  - 本轮只改 5 个文件（2 生产：UnpairStateModel.kt / UnpairEffectPort.kt；2 测试；
+    外加变异脚本在 I 盘，不在产物里）。Service / 连接仓库 / 偏好存储 / ViewModel / Manifest 未动。
+    HEAD 仍 ab012b8，未 commit，未安装，未删除任何配对。
+
+七、请复审
+  1. 守卫第 ① 步改成"记住的设备为空才作废"，是我在拆开来源之后发现的必要修正。
+     它让"删非当前设备"可以通过，同时靠"活动目标是别人就不补连"防住误连。
+     这个分工（清记忆不看活动目标、补连看活动目标）是否认可？
+  2. `PAUSED_BY_USER` 用 `effectHeldByUser` 标记来实现"不排期、不打扰"。
+     代价是暂停期间连"读一次确认"都不做——即使用户其实是暂停后又断了网。
+     另一种做法是"低频重试（例如 5 分钟一次）"，但会引入新的时间常量与打扰面。请定。
+  3. 请求序号由编排层分配并从 1 开始，跨进程重建会重头开始。同一事务内不会冲突
+     （重建后 ticket 的 operationId 仍是老的，序号只用于区分同一进程内的两轮读取）。
+     如果要求跨进程也单调，需要把它落盘，我倾向不落（收益不明、写盘面变大）。
+  4. `UnpairRunOutcome` 是本轮唯一新增的"给 UI 用"的类型，但仍在纯 Kotlin 层，
+     文案是中文常量。接线时是否要走 strings.xml + 多语言？现在项目已有 values-en/es/fr。
+
+
+═══════════════════════════════════════════════════════════════════
+[fix10 第八步 · v8 收口] 三 P1 与端口契约一次性合并、统一回归、整体复审
+═══════════════════════════════════════════════════════════════════
+承接《v7 整批复审结论》：方向可继续、暂不接入真实解绑；把三 P1 与端口契约
+一次性合并收口、统一回归，再整体复审。本轮只动 3 个文件（2 生产 + 1 测试编排），
+未接线、未出包、未安装、未删配对；HEAD 仍 ab012b8，未 commit。
+
+一、三 P1 落地
+  P1-A（暂停≠补连 / 同设备新意愿 vs 暂停）
+    - 守卫分支② 改为：当 `context.wishVersion > ticket.wishVersion` 时，
+        · 活动目标是别人 → TARGET_SUPERSEDED；
+        · 守卫为 TARGET_STILL_UNBONDED 且活动目标就是这台 → TARGET_SUPERSEDED
+          （即"用户重新选/尝试连同一台 A、意愿代次前进"时，旧清理证据不得清掉
+           新意愿对应的设备记忆）；否则停在 INCONCLUSIVE，不误清。
+    - 旧 contract 用例 `a paused app is not treated as having switched to another device`
+      修正为"仅暂停、代次不变仍可清旧记忆"（删掉错误的"同设备新代次仍 SATISFIED"断言）。
+    - 新增直测 `a new same device wish supersedes the stale cleanup of that device`
+      （守卫纯函数：同设备新代次 → TARGET_SUPERSEDED）。
+    - 新增编排测 `a new same device wish supersedes the stale cleanup of that device`
+      （走 enterDevice(addr, wishVersion=2L) → resolveGuard 得 TARGET_SUPERSEDED，
+       rememberedAddress 保留，端口 0 次调用）。
+
+  P1-B（读数序号分不清同一事务两轮读取 / 实例重建旧回调迟到）
+    - 读数身份改为「执行实例唯一标识 instanceId（UUID，不落盘）+ 本地序号 requestId」：
+        · `BondReadRequest.instanceId` / `BondReading.instanceId` 均为 UUID.randomUUID()，
+          注释明确"实例重建后旧回调迟到不被当成新一轮读取，也不落盘"；
+        · `belongsTo(request)` 加 `instanceId == request.instanceId` 校验。
+    - `SimulatedRuntime` 加 `sessionId` + `restart()`（重置 nextRequestId /
+      lastIssuedRequestId / sessionId，模拟新执行实例）。
+    - `feedReading` 修复：仅当 `instanceId.isNotEmpty() && instanceId != sessionId`
+      才丢弃旧实例读数（空 instanceId 不当旧实例误杀）。
+    - 新增直测 `a reading from a previous instance cannot satisfy the guard after a rebuild`
+      （旧实例 instanceId 不同 → INCONCLUSIVE）。
+    - 新增编排测 `a late reading from a previous instance is dropped after restart`
+      （首轮停在 AWAITING_STRONG；restart 后喂旧实例读数触发 `stale_reading:` 事件，不误收口）。
+
+  P1-C（后续写盘失败仍返 PROCEEDED 混淆三态）
+    - `UnpairRunOutcome` 三态化：
+        · PROCEEDED（已可靠保存可继续）；
+        · NOT_SAVED（保存失败且不能继续，文案"暂时无法安全保存操作…本次没有执行解绑"）；
+        · NOT_DURABLE（保存失败但允许有限内存态处理，文案"操作已在执行，但状态未能保存，
+          请稍后确认结果"，**不得复用**"本次没有执行解绑"文案）。
+    - `apply()` 三态化：引入 `persisted`；`allowedToProceed` 但写盘失败 → 记
+      `proceeded_in_memory@<phase>` 事件、`persisted=false`、返回 NOT_DURABLE；
+      `!allowedToProceed` 仍返回 NOT_SAVED。
+    - 注释强调：类型是语言无关的内部类型，中文常量仅为开发期占位；
+      UI 须按类型映射到 strings.xml（四语 strings.xml 已含全套 unpair_device_* 文案，见 v8 批次 P1-1/P1-2 收口节，按 UnpairRunOutcome 类型映射即可）。
+    - 新增编排测 `a later persist failure after the removal was already issued is reported distinctly`
+      （首轮 persistFails=false 发请求 → 后续 persistFails=true 关窗 → 断言 lastRunOutcome
+       为 NOT_DURABLE、非 PROCEEDED、非 NOT_SAVED，状态仍 REMOVED 且待清记忆可见）。
+
+二、保留项（未回归）
+  - 首次保存失败 → 端口调用 0 + 上下文不变（NOT_SAVED）。
+  - 旧 InProgress 不消耗新窗口预算。
+  - 三源分离保留：LastDeviceStore（设备记忆）/ ConnectionIntentStore（意愿·暂停）/
+    PendingBondRemovalStore（旧账）。
+  - UnpairRunOutcome 语言无关类型，中文文案下放到 strings.xml（四语 resources 已存在，见 v8 批次 P1-1/P1-2 收口节）。
+
+三、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0（约 2m）
+  - 73 套件 / **712 用例** / 0 失败 / 0 错误 / 0 跳过（v7 为 707，本轮 +5：
+    contract +2、runtime +3）
+    ｜UnpairStateModelTest 79｜PortContract 29｜SimulatedRuntime 26（v7 23）
+  - lint severity="Error" = 0（warnings 77）
+  - APK：app-debug.apk 4,089,198 字节。dex 符号核对：
+    classes7.dex 含 NOT_DURABLE / instanceId / TARGET_SUPERSEDED；
+    classes8.dex 含 sessionId → 确认 v8 新生产代码已编译进产物。
+    **仅构建产物，不交付、不安装。**
+  - 变异检验（改一处 → 跑全量 712 → 立刻回滚 → grep MUTATION 无残留）：
+      ⑦ v8 P1-A：删"重新选同一台则旧清理作废"分支 → **2 红**
+        （contract `a new same device wish supersedes…` + runtime 同名用例）
+      ⑧ v8 P1-B：`belongsTo` 去 instanceId 校验 → **1 红**
+        （contract `a reading from a previous instance cannot satisfy the guard after a rebuild`）
+      ⑨ v8 P1-B：`feedReading` 去 instanceId 校验 → **1 红**
+        （runtime `a late reading from a previous instance is dropped after restart`）
+      ⑩ v8 P1-C：`apply()` 去 persisted=false（退回 PROCEEDED）→ **1 红**
+        （runtime `a later persist failure after the removal was already issued is reported distinctly`）
+    全部 revert 干净，最终 clean verify = 712/0，grep MUTATION 无残留。
+  - 本轮只改 3 个文件（2 生产：UnpairStateModel.kt / UnpairEffectPort.kt；
+    1 测试：UnpairSimulatedRuntime.kt + 其两个 Test 文件）；Service / 连接仓库 /
+    偏好存储 / ViewModel / Manifest 未动。未 commit，未安装，未删任何配对。
+
+四、整体复审（沿用上轮四问，随 v8 细化）
+  1. 清记忆 vs 补连分工（守卫第①步"记住设备为空才作废" + 补连"活动目标不是这台就不补"）
+     在 P1-A 收口后仍成立，是否认可？
+  2. `PAUSED_BY_USER` 暂停期"完全不读一次确认" vs "低频重试（如 5 分钟一次）"——
+     v8 维持"不排期不打扰"，请最终定夺。
+  3. 请求序号 instanceId 不落盘（同进程内区分两轮读取，跨进程重建重头开始）是否认可？
+     若要求跨进程单调需落盘，我倾向不落。
+  4. `UnpairRunOutcome` 中文文案下放到 strings.xml + 多语言（已有 values-en/es/fr），
+     接线时是否一并做？四语 strings.xml 已含全套 unpair 文案，无需新建；仅须按 UnpairRunOutcome 类型映射 NOT_SAVED/NOT_DURABLE 到对应 string。
+
+五、下一步（未获批准前不做）
+  - 仅 Codex 终审通过后，才做 Android 层集成（真实存储 / Service / 广播 / 端口接线）、
+    出包、真实解绑受控验收。
+  - 当前所有候选包仍属内部开发候选，不进真实解绑验收 / Beta。
+
+[fix10 第八步 · v8 批次收口 / 整体复审批次] 三 P1 收口补完（重建不读 / 认领接线 / 边界拆分 + 被动广播）
+═══════════════════════════════════════════════════════════════════
+承接《v8 整体复审结论》"把三个交错与端口契约合并完成、统一覆盖、只做一次整体复审"。
+v8 第八步（712/0）后 Codex 判"部分通过、暂不批准接入真实解绑"，指出三条调用链仍未闭环；
+本轮按结论一次性补齐，并新增 8 例覆盖（model +4 / runtime +3 / contract +1），基线 712 → 720/0。
+未接线、未出包、未安装、未删配对；HEAD 仍 ab012b8，未 commit。
+
+一、三 P1 补完
+  P1-A（暂停期"重建也不主动读"）
+    - `onRestore` 的 held 分支（effectHeldByUser）在 v8 第八步已不发 CHECK_EFFECT_GUARD；
+      本轮补"落盘"缺口：`onEffectGuardChecked` 的 PAUSED_BY_USER 分支改为
+      `actions = listOf(PERSIST)` + `requiresDurableState = true`，把"已暂停"写入恢复记录。
+      否则进程重建后读不到 effectHeldByUser，会误以为待办仍在排队而重新发起读取/补连，
+      与"暂停期间不主动读"矛盾。落盘后 onRestore 见到 held 直接原样接回、不读、不排期、不弹窗。
+    - 新增 runtime 测 `a held reconnect is not read on process rebuild`：
+      暂停→restart→自动时钟推进多轮 `readBond` 计数不变；用户主动重新核对才走认领。
+    - 新增 model 测 `a held pending effect is restored without an active read`。
+
+  P1-B（用户主动连接与旧补连不冲突）
+    - `onUserConnect` 认领分支（同设备 RESTORE_DEBT + debt + 意愿代次≥欠账）在 v8 第八步已就位；
+      本轮把 contract 测 `resuming auto connect releases the held reconnect` 改名为
+      `resuming auto connect claims the held reconnect` 并改为认领语义：
+      用户主动连同一台 → debtClaimPending=true、hasPendingEffect=false、不发 CHECK_EFFECT_GUARD、
+      连接层接管后欠账结清（executeRestore 在 debtClaimPending 时直接 return，不再另起 GATT）。
+    - 新增 model 测：
+      `a held non-debt effect still re-arms its guard on resume`（FORGET_DEVICE 暂停→恢复仍重排守卫）；
+      `a failed connect keeps the owed reconnect and re-arms it`（连接层接管失败→欠账留、RESTORE_DEBT 重挂）；
+      `a user switching to another device keeps the owed reconnect`（切 B→欠账留、不误连）。
+
+  P1-C（空/未知读数身份不得升级为可信读数；系统被动广播不伪造当前身份）
+    - `feedReading` 拦截拆分（修复 v8 第八步把"旧序号"也误归 unverified 的回归）：
+        · 空 instanceId 或 requestId==0 → `unverified_reading`（未知来源，不当可信读数）；
+        · 非空但旧实例（instanceId≠当前会话）或序号<已发出最大值 → `stale_reading`（保留 v6 语义）。
+    - 新增 `onSystemBondEvent(address, nowMillis)`：蓝牙栈广播某设备 Bond 变化时，用本会话真实身份
+      发起一次新读取，回执走正常过滤与守卫流程（不伪造当前读取身份）；暂停期不主动读、只记事件。
+    - 编排 `executeRestore` 加认领拦截：debtClaimPending 时 return（模型不再另起 GATT）。
+    - 新增 contract 测 `an unverified reading with empty identity is dropped at the boundary`；
+      新增 runtime 测 `a system passive broadcast triggers a fresh authenticated read`、
+      `a passive broadcast is ignored while the effect is held`。
+
+二、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0
+  - 73 套件 / **720 用例** / 0 失败 / 0 错误 / 0 跳过（v8 第八步 712，本轮 +8：
+    model +4、runtime +3、contract +1）
+  - lint severity="Error" = 0（warnings 77）
+  - 变异检验（apply N → 跑全量 → 立刻 revert → grep MUTATION 无残留）：
+      ⑪ P1-A：onRestore held 分支改回发 CHECK_EFFECT_GUARD → **2 红**
+        （runtime `a held reconnect is not read on process rebuild` + model `a held pending effect is restored without an active read`）
+      ⑫ P1-B：认领分支条件加 `&& false` → **5 红**
+        （runtime `a held reconnect is not read on process rebuild` / `a paused device holds its reconnect…` +
+         model `a held reconnect is claimed…` / `a failed connect keeps the owed reconnect…` +
+         contract `resuming auto connect claims the held reconnect`）
+      ⑬ P1-C：feedReading 删 unverified 拦截（空身份重新被接受）→ **1 红**
+        （contract `an unverified reading with empty identity is dropped at the boundary`）
+      注：⑬ anchor 已随 feedReading 重构（拆成两段 if）更新，revert 干净。
+    全部 revert 干净，最终 clean verify = 720/0，grep MUTATION 无残留。
+
+三、整体复审（沿用四问，本轮已落地待终审）
+  1. 清记忆 vs 补连分工：P1-B 认领使"用户主动连同一台→连接层接管、模型不另起 GATT"闭环，
+     与"删非当前设备 / 活动目标不是这台就不补"并存，是否成立？
+  2. 暂停期不主动读（含进程重建后）：本轮已靠"held 落盘"保证重建不读；是否认可此实现？
+  3. requestId/instanceId 不落盘（UUID 会话标识，跨进程重建重头开始）是否认可？
+  4. UnpairRunOutcome 语言无关类型 + 中文文案下放到 strings.xml（多语言 en/es/fr），接线时一并做？
+    四语 strings.xml 已存在（含全套 unpair_device_*），无需新建；仅接线时按类型映射。
+
+四、下一步（未获批准前不做）
+  - 仅 Codex 整体复审终审通过后，才做 Android 层集成（真实存储 / Service / 广播 / 端口接线）、
+    出包、真实解绑受控验收。
+  - 当前所有候选包仍属内部开发候选，不进真实解绑验收 / Beta。
+
+[v8 批次 P1-1/P1-2 收口 · 整体复审批次之二] 被动事件不改写目标 + 读数须认"确已发出" + 四项决定落测试
+═══════════════════════════════════════════════════════════════════
+承接《v8 整体复审结论》"部分通过"，按"四、加速收口方式"把两处模拟编排修复（代码已于
+fix10 第八步批次落地、未出包）+ 四项最终决定写进端口契约与行为测试 + 一次完整回归 + 一次
+整体复审。本轮只补 3 个 runtime 行为测试（1 测试文件），未动生产代码、未接线、未出包、
+未安装、未删配对；HEAD 仍 ab012b8，未 commit。
+
+一、两处模拟编排修复落地（代码已在 fix10 第八步批次后，本轮只增测试锁死）
+  P1-1（被动广播不改写当前目标）：
+    - `onSystemBondEvent(address)` 删除 `currentAddress = address`；`state.effectHeldByUser`
+      检查提前到发起读取之前。
+    - 被动事件只作该设备状态线索，绝不改 currentAddress / rememberedAddress / autoConnectPaused；
+      未暂停时仅用本会话真实身份（instanceId + requestId）发起一次新鲜读取，由 feedReading
+      正常过滤归属，不伪造当前读取身份。
+  P1-2（读数须认"确已发出"）：
+    - 模拟编排新增 `issuedRequestIds`（本会话确已发出的请求序号集合）；`issue()` 登记，
+      `restart()` 清空。
+    - `feedReading` 在 stale 检查之后新增：`requestId !in issuedRequestIds → unsolicited_reading`
+      （空身份→unverified、旧实例/旧序号→stale、从未发出→unsolicited 三段分离）。
+    - 覆盖：未发出序号（伪造但落在过期区间内）、旧实例迟到、旧请求迟到、不同设备并发读数；
+      被动广播单列处理，不伪装成主动读取回执。
+
+二、四项最终决定写进端口契约与行为测试
+  - 决定① 清记忆 vs 补连分工：既有测 `removing another device does not take over the current one` /
+    `a user switching target silently drops the old cleanup` / `a new same device wish supersedes…` 锁定。
+  - 决定② 暂停期不主动读（含重建）：既有测 `a held reconnect is not read on process rebuild` /
+    `a paused app is not treated as having switched` / `a passive broadcast is ignored while the effect is held` 锁定。
+  - 决定③ instanceId 不落盘 + 只认确已发出请求：既有 `a late reading from a previous instance is dropped
+    after restart` + 本轮新增 `an unissued but in range reading is rejected as unsolicited` 锁定。
+  - 决定④ 本地化：**纠正旧笔记"当前工程无 strings.xml"** —— `values` / `values-en` / `values-es` /
+    `values-fr` 四语 `strings.xml` 均已含全套 `unpair_device_*`（14 条，含 still_bonded_restored /
+    still_bonded_paused / confirming / aborted_no_recovery / busy 等），**无需新建**；接线时按
+    `UnpairRunOutcome` 类型映射 `NOT_SAVED→unpair_device_aborted_no_recovery`、
+    `NOT_DURABLE→unpair_device_confirming` 即可。
+
+三、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0（约 32s）
+  - 73 套件 / **723 用例** / 0 失败 / 0 错误 / 0 跳过（v8 批次 720，本轮 +3 全在 UnpairSimulatedRuntimeTest）
+  - lint severity="Error" = 0（warnings 77）
+  - 变异检验（apply N → 跑全量 → 立刻 revert → grep MUTATION 无残留）：
+      ⑭ P1-1：onSystemBondEvent 重新加 `currentAddress = address` → **2 红**
+        （runtime `a passive event for another device does not rewrite the current target` +
+         `a passive event while paused does not rewrite any context even for another device`）
+      ⑮ P1-2：删 `unsolicited_reading` 拦截（回到仅按旧实例/旧序号过滤）→ **1 红**
+        （runtime `an unissued but in range reading is rejected as unsolicited`）
+    全部 revert 干净，最终 clean verify = 723/0，grep MUTATION 无残留。
+  - 本轮只改 1 个测试文件（UnpairSimulatedRuntimeTest.kt +3 测）；P1-1/P1-2 生产代码在 fix10 第八步
+    批次已落地（UnpairSimulatedRuntime.kt）。Service / 连接仓库 / 偏好存储 / ViewModel / Manifest 未动。
+    未 commit，未安装，未删任何配对。
+
+四、整体复审（沿用四问，本轮已落地待终审）
+  1. 清记忆 vs 补连分工：P1-B 认领使"用户主动连同一台→连接层接管"闭环，与"删非当前设备 /
+     活动目标不是这台就不补"并存，是否成立？
+  2. 暂停期不主动读（含重建后）：本轮靠"held 落盘"保证重建不读；是否认可此实现？
+  3. requestId/instanceId 不落盘（UUID 会话标识，跨进程重建重头开始），且读数须认"确已发出"；是否认可？
+  4. UnpairRunOutcome 语言无关类型 + 按类型映射四语 strings.xml（已存在）；是否认可？
+
+五、下一步（未获批准前不做）
+  - 仅 Codex 整体复审终审通过后，才做 Android 层集成（真实存储 / Service / 广播 / 端口接线）、
+    出包、真实解绑受控验收。
+  - 当前所有候选包仍属内部开发候选，不进真实解绑验收 / Beta。
+
+
+
+──── [v9（Phase D）批次 · 解绑状态协调收口 · 按 Codex「四、为加快收口，下一步」一次性整批] ────
+承接《v8 整体复审结论》"部分通过"后，Codex 在「四、为加快收口，下一步」明确：A、B 不必分别发版，
+与"非破坏性的 Android 端口／Service 集成测试"一起作为一个批次完成，统一检查 ① 暂停/被动/主动核对、
+② 请求登记/完成/重复/跨实例迟到、③ 四语保存失败提示、④ 存储失败+Service 重建（假解绑端口，不调真实 removeBond）。
+本轮只改 3 文件（UnpairSimulatedRuntime.kt / UnpairEffectPort.kt / 其两 Test 文件）+ 四语 strings.xml，
+未接线/未出包/未安装/未删配对/未 commit（HEAD ab012b8）。
+
+一、Fix A（v9 问题 A：用户已暂停 ≠ effectHeldByUser）
+  - `onSystemBondEvent` 守卫由 `if (state.effectHeldByUser) return` 改为 `if (state.effectHeldByUser || autoConnectPaused) return`。
+  - 依据：`autoConnectPaused`（pauseAutoConnect() 置位）是用户主动暂停的运行期标志，先于模型持久化的 held 标志
+    （effectHeldByUser 只在 resolveGuard 跑过之后才置位）。"暂停但还没到 held"这段时间，被动广播绝不能触发一次新 readBond()。
+  - 用户主动核对（resolveGuard / closeWindow）仍正常读——守卫只拦"被动广播"，不拦"用户主动发起"。
+
+二、Fix B（v9 问题 B：issuedRequestIds 只证明"发过"未证明"仍在途"）
+  - 用完整请求生命周期取代单一 issued 集合，新增 `inFlightRequestIds`（在途）/ `settledRequestIds`（已结算）/
+    `windowInProgressCounted`（窗口处理中已计数）；`issue()` 登记 inFlight、清 settled，`restart()` 三集合全清。
+  - `feedReading` 丢弃路径补全：空身份/序号0→unverified_reading；旧实例→stale_reading；从未发出→unsolicited_reading；
+    已结算重复回执→duplicate_settled_reading；已发出但不在途→reading_not_in_flight；
+    InProgress 非本窗口→in_progress_not_our_window:<id>；同请求重复 InProgress→in_progress_already_counted:<id>；
+    窗口外 InProgress→in_progress_outside_window:<id>。
+  - 删除旧 `requestId < lastIssuedRequestId` 序号启发式——它把"序号较小但仍在途"的跨设备/并发读数误丢。
+
+三、Task #75 四语保存失败提示 + Task #76 非破坏性集成测试
+  - values/values-en/values-es/values-fr 四语 strings.xml 各增 `unpair_device_not_durable`（明确"状态保存失败"），
+    正解映射 `UnpairRunOutcome.NOT_DURABLE`（Codex 否决复用 unpair_device_confirming）。
+    同步修正 UnpairEffectPort.kt 旧注释"当前尚无资源文件"——四语 resources 早已存在。
+  - UnpairEffectPortContractTest 修 2 条旧契约测（它们曾依赖已删除的序号启发式）：
+    ① `an older reading cannot pass the guard for a newer read` 改用旧 instanceId 判 stale；
+    ② `an old in progress reading cannot advance the current window` 改喂真实跨请求 InProgress 并断言前缀 in_progress_not_our_window:。
+  - UnpairSimulatedRuntimeTest 新增 6 条：暂停未 held 不读不改上下文 / 同请求重复 InProgress 不重计窗口预算 /
+    已结算请求重复读数丢弃 / 在途小序号迟到读数不被丢 / 四语保存失败提示齐备 /
+    NOT_DURABLE 维持清账待执行且重建不执行副作用（假端口 removals==0、restores==0）。
+
+四、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - build-i.ps1 -Task verify → BUILD SUCCESSFUL，exit=0
+  - 73 套件 / **729 用例** / 0 失败 / 0 错误 / 0 跳过（v8 P1-1/P1-2 批次 723，本轮 +6 全在 UnpairSimulatedRuntimeTest）
+  - lint severity="Error" = 0（warnings 77）；compileDebugUnitTestKotlin 原有 `w:` String? 警告已清除
+    （File(checkNotNull(System.getProperty("user.dir")))）。
+  - 变异检验（apply N → 跑全量 → 立刻 revert → grep MUTATION 无残留）：
+      ⑯ Fix A 守卫删 autoConnectPaused → **1 红**（runtime `a passive event while paused but not yet held does not read or rewrite context`）
+      ⑰ Fix B feedReading 还原旧过滤（含 requestId < lastIssuedRequestId、无生命周期门槛）→ **4 红**
+        （runtime `a late reading for an in-flight request is not dropped for having a smaller sequence` +
+         `a duplicate final reading for an already settled request is dropped` +
+         `a duplicate in-progress for the same request does not re-advance the window budget` +
+         contract `an old in progress reading cannot advance the current window`）
+    全部 revert 干净，最终 clean verify = 729/0，grep MUTATION 无残留。mutate_unpair.py 已加 16/17 两条。
+  - 本轮改 1 个生产测试模拟器文件（UnpairSimulatedRuntime.kt）+ 1 个端口文件（UnpairEffectPort.kt 仅注释）
+    + 2 个 Test 文件 + 四语 strings.xml；Service / 连接仓库 / 偏好存储 / ViewModel / Manifest 未动。
+    未 commit，未安装，未删任何配对。
+
+五、下一步（未获批准前不做）
+  - 本批次按 Codex「四、为加快收口，下一步」整批完成并通过；但 Codex 此前明确"暂不批准调用真实系统解绑或进行真实解绑验收"。
+  - 仅 Codex 终审（含 Android 层集成、真实存储/Service/广播/端口接线）通过后，才出包与做真实解绑受控验收。
+  - 当前所有候选包仍属内部开发候选，不进真实解绑验收 / Beta。
+
+──── [v9 集成项 1/2 落地 · 按《v9 批次整体复审结论》"两点集成时一并处理"] ────
+Codex 已签收 v9 模拟层（结论：模拟层本批通过，可进入"假解绑端口"的非破坏性 Android 集成；
+仍不批准真实解绑 / 正式版签收 / 外部 Beta）。本轮先落地两条"集成时一并处理"项；其余
+"真实存储失败／Service 重建测试、四语言 UI 映射、假端口注入"待统一批次。
+仍冻结：未接线 / 未出包 / 未安装 / 未删配对 / 未 commit（HEAD ab012b8）。
+
+一、集成项 1（在途记录保存完整请求身份，不只序号）
+  - UnpairSimulatedRuntime 新增 `inFlightRequests: Map<Long, BondReadRequest>`；`issue()` 落完整身份；
+    `feedReading` 在"序号在途"之后核对完整身份（地址/操作/意愿/实例），不匹配 → `mismatched_request_identity:<id>` 丢弃；
+    最终读数结算即从 map 移除（"完成或取消后及时消费"）；`restart()` 清空。
+  - 新增测 `a reading whose request metadata does not match the issued request is dropped`。
+  - 连带更新 2 条旧契约测（原"越过边界走到模型所有权判定"）：改为断言边界 `mismatched_request_identity` 丢弃；
+    模型层"另一台设备 / 旧操作"所有权判定仍由 UnpairStateModelTest 的 7 条直测覆盖，未削弱覆盖。
+
+二、集成项 2（NOT_DURABLE 文案不过强）
+  - 四语 `unpair_device_not_durable` 由"这次解绑已经在执行 / This unpair action is already running /
+    ya se está ejecutando / déjà en cours"改为"解绑请求可能已经提交"（may already have been submitted /
+    ya se haya enviado / a peut-être déjà été envoyée），与类型契约"系统请求可能已发出"一致。
+
+三、验证与证据边界更正
+  - 独立计数（清空 test-results 后解析 XML）：73 套件 / **730 用例** / 0 失败 / 0 错误 / 0 跳过
+    （v9 729，+1 集成项 1 测）。
+  - lint：0 Error / **78 Warning**（此前回执误写 77）。多出的 1 条经核实为
+    `UnusedResources: R.string.unpair_device_not_durable appears to be unused`——正因 UI 尚未接线；
+    接线映射后该警告消失。非阻断。
+  - 证据边界更正：
+    ① "存储失败＋Service 重建"用例用的是 SimulatedStore + 模拟运行器 `restart()`，属**模拟编排测试**，
+       不等于真实 Android SharedPreferences / Service 已验证；
+    ② 生产解绑链路仍有旧的真实路径 `MainViewModel.requestRemoval() → BondRemover.removeBond`（反射），
+       集成测试必须显式注入假端口、绝不误触该路径；
+    ③ 工程目前只有 `junit:junit:4.13.2`（无 Robolectric / androidx.test core / mockito）——
+       "真实存储失败 / Service 重建"若要在 JVM verify 门禁内跑，需引入 Robolectric 或在 `StringPreferences`
+       抽象层注入失败；此事需 Codex 拍板后再做（避免擅自改构建 / 引入依赖）。
+
+四、待办（下一批统一完成，不逐项回报）
+  - 假解绑端口注入缝（隔离环境，不触真实 removeBond）。
+  - 真实存储失败 / Service 重建 测试（依赖上条"测试基础设施"决定）。
+  - 四语言 UI 映射（需把 UnpairRunOutcome→字符串接进生产 UI，属行为接线，应与假端口缝一起做）。
+
+──── [v9 集成批（用户定路线 1）· 真实 Store + 可注入失败内存后端 · 一整批统一验收] ────
+用户 2026-11-10 直接拍板：选路线 1，用**真实 Store 类 + 可注入失败的内存后端**，暂不引入 Robolectric；
+四项合并成一批、不再分版本等待、完成后只汇报一次整批结果。
+证据口径（用户明确要求写准）：本批能验证「真实 Store 的编码、解码、失败传播及用新实例读回」，
+**不能**称为真实 Android `SharedPreferences` 落盘或真实 Service 重建测试。
+
+一、本批落地（4 个新文件 + mutate_unpair.py 加 3 条变异）
+  1) `app/src/main/.../device/RecoveryRecordGate.kt`（纯 Kotlin，可注入隔离边界）
+     - 构造注入 `PendingBondRemovalStore` + `UnpairEffectPort`；`beginUnpair()` 先落盘恢复依据，
+       只有 `write()` 成功才调 `port.requestRemoval()`；写返回 false / 写或读抛异常一律提前返回
+       `UnpairRunOutcome.NOT_SAVED`，端口零调用。`lastRequestOutcome` 记录最后一次真实端口结果。
+     - 无任何 Android 类型、不引用 `BondRemover` / `MainViewModel`。**未接线**：生产旧真实路径
+       `MainViewModel.unpairDevice → BondRemover.removeBond(target)` 保持原样。
+  2) `app/src/main/.../device/UnpairOutcomeMessages.kt`（四语言 UI 映射唯一映射点）
+     - `UnpairOutcomeMessage` 三态：NONE / ABORTED_NO_RECOVERY / NOT_DURABLE；
+       `UnpairRunOutcome.message()`：`NOT_SAVED → unpair_device_aborted_no_recovery`（"这次请求未提交"），
+       `NOT_DURABLE → unpair_device_not_durable`（"请求可能已提交但状态未保存"），
+       `PROCEEDED / REFUSED → NONE`。两类失败映射到不同资源，杜绝误报。
+     - 纯 Kotlin、用资源**名字**而非 `R.string` 常量，以维持 JVM 可测的隔离边界；
+       因此生产 UI 的 `R.string` 引用尚未接线，lint 仍报该资源 `UnusedResources`（见第三节）。
+  3) `app/src/test/.../device/FailingStringPreferences.kt`（可注入失败的内存后端）
+     - 内存 Map 实现 `StringPreferences`，可注入 `failBlockingWrite`（返回 false）、
+       `throwOnBlockingWrite`、`throwOnRead`；写失败/抛异常时**不覆盖已有数据**（旧数据保留）。
+     - KDoc 明确：这是内存 Map，不是 Android `SharedPreferences`。
+  4) `app/src/test/.../device/UnpairIntegrationContractTest.kt`（15 条，一整批覆盖四项）
+     - 存储契约：写返回失败、写抛异常、读抛异常、旧数据保留、新实例读回（含代次不落盘断言）、
+       旧两段格式兼容、单条脏数据只丢自己。
+     - 隔离假端口：恢复依据未保存（返回 false / 写抛异常 / 读抛异常）时端口零调用；
+       落盘成功恰好一次 `requestRemoval`；断言夹具端口就是 `FakeUnpairEffectPort`；
+       源文件级断言新边界无 `import android.` / 无 `BluetoothDevice` / 无 `BondRemover.removeBond(target)`，
+       并断言生产旧真实路径与其 `if (!repository.beginBondRemoval(address))` 前置条件仍在（未接线、未删）。
+     - 四语言 UI 映射：`NOT_SAVED`/`NOT_DURABLE` 各自映射、`PROCEEDED`/`REFUSED` 不弹提示、
+       两种失败资源名不同、gate 输出驱动正确文案且不误报；四语 `values/values-en/values-es/values-fr`
+       `strings.xml` 均含两条资源、均含 `%1$s` 占位符，且 aborted 明说"未执行"、
+       not_durable 明说"可能已提交"并**不含**"未执行"、含"保存失败"措辞。
+
+二、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+  - `build-i.ps1 -Task verify` → BUILD SUCCESSFUL，exit=0。
+  - 独立计数：**74 套件 / 745 用例 / 0 失败 / 0 错误 / 0 跳过**（v9 集成项 1/2 批次 730，本批 +15）。
+  - lint：0 Error / **78 Warning**。其中 `UnusedResources: R.string.unpair_device_not_durable appears to be unused`
+    仍在——因为生产 UI 尚未取串（本批只建映射边界）；**这正是"UI 接线未完成"的诚实证据**，非阻断。
+  - 变异检验（apply N → 跑全量 → 立刻 revert → grep MUTATION 无残留）：
+      ⑱ 删 `NOT_SAVED` 提前返回（恢复依据没存住仍动系统）→ **4 红**
+      ⑲ `NOT_DURABLE` 误映射成"未提交"文案 → **2 红**
+      ⑳ 写失败仍覆盖旧数据（抹掉旧恢复依据）→ **3 红**
+    全部 revert 干净，最终 clean verify = 745/0，`grep -rn MUTATION app/src` 无残留；
+    `mutate_unpair.py` 已加 18/19/20 三条，mut-backup 已清空。
+
+三、证据边界与待办（严格按用户口径）
+  - 本批**已经**验证：真实 `PreferencesPendingBondRemovalStore` 类的编码/解码/失败传播/
+    旧数据保留/用新实例读回/旧格式兼容；`RecoveryRecordGate` 的隔离注入与「恢复依据未保存不调用端口」；
+    四语映射边界齐备且不误报。
+  - 本批**没有**验证、不得写成已验证：真实 Android `SharedPreferences` 落盘、真实 Service 生命周期/
+    重建、真实 UI 取串接线、真实系统解绑。
+  - 第 4 项「Android 集成另计证据」：上述通过后，在隔离测试环境验证真实 `SharedPreferences` 与
+    Service 生命周期；若确需额外依赖（如 Robolectric）再按实际测试方案选择；
+    **不把假后端结果冒充真实 Android 验证**。当前工程只有 `junit:junit:4.13.2`，
+    无 Robolectric / androidx.test core / mockito（用户明确本批不引入）。
+  - 边界不变：不调用真实 `removeBond`、不安装到现有手机、不清数据、不删除配对、不 commit
+    （HEAD 仍 `ab012b8`）。真实解绑必须等 Android 集成批整体通过并由用户明确授权。
+    `MainActivity.kt` / `MainViewModel.kt` 本批未修改（其 `M` 状态是更早批次遗留的未提交改动）。
+
+──── [v9 Android 隔离集成批 · 两处边界 + 四项批准范围 · 整批一次验收] ────
+依据：Codex《v9 集成批技术复核》（2026-11-10）批准"隔离环境中的 Android 集成测试，
+仍使用强制注入的假解绑端口"，并要求同批补齐两处边界、处理四项范围，完成后统一复审。
+用户上一批明确"暂不引入 Robolectric"，Codex 本轮也肯定"避免了为了这一批引入不必要的
+测试框架"；因此本批**不改构建配置、不引入任何依赖、不碰设备**。
+
+## 一、本批落地（新增 4 文件 + 修改 8 文件）
+
+新增 main：
+- `UnpairStateStore.kt`：`UnpairStateStore` 接口 + `PreferencesUnpairStateStore`（基于
+  `StringPreferences`）。以 `u1|` 前缀的定长字段串保存**完整统一模型窗口状态与操作身份**
+  （phase / address / operationId / requestWishVersion / openedAtMillis / acceptance / debt /
+  debtWishVersion / debtClaimPending / debtClaimWishVersion / awaitingSinceMillis / strongReads /
+  nextCheckAtMillis / guardChecks / effectHeldByUser / windowChecks / windowFirstCheckAtMillis /
+  deferred 五字段），逐字段容错、旧格式（无版本前缀/字段更少）按缺省解码不整体丢弃；
+  读写异常**透明传播**，由编排层决定语义。
+- `UnpairTransactionCoordinator.kt`：真实 Store + 统一模型 + 编排顺序串起来。顺序为
+  ① `onRequestRemoval` 开窗口 → ② 恢复依据先落盘（失败即 `NOT_SAVED`、端口零调用）→
+  ③ 调端口并捕获异常 → ④ 结果并入 `RemovalAcceptance`（IN_FLIGHT 是吸收态）再落盘
+  （失败 `NOT_DURABLE`、绝不丢第一次的恢复依据）→ ⑤ 按四态返回结构化结果。
+  另提供 `restore()`（新实例读回 + `onRestore`）与 `feed()`（`onEvidence`）。
+- 修改 `UnpairEffectPort.kt`：新增 `RemovalSubmissionException(outcome, message)` 与
+  `UnpairRunOutcome.SUBMISSION_UNKNOWN`。
+- 修改 `UnpairOutcomeMessages.kt`：新增 `SUBMISSION_UNKNOWN` 文案类型、
+  `UnpairStringProvider` 接口、`UnpairOutcomeRenderer.render()`（按 outcome 渲染实际用户可见
+  文案，UI 不得自己按类型猜文案）。
+- 修改 `RecoveryRecordGate.kt`：端口异常不再向外传播，统一归入四态；UNKNOWN 返回
+  `SUBMISSION_UNKNOWN` 且不清恢复依据；未分类异常保守按 UNKNOWN。
+- 四语 `strings.xml` 各增 `unpair_device_submission_unknown`（"请求可能已经提交、结果未确认、
+  恢复记录已保存、请确认配对状态"），与"未提交"文案明确区分。
+
+新增/修改 test：
+- `IsolatedAndroidSharedPreferences.kt`：用 JDK 动态代理实现**真实**
+  `android.content.SharedPreferences` / `SharedPreferences.Editor` 框架接口的隔离假件，
+  注入给**真实生产类** `AndroidStringPreferences`；可注入 commit 返回 false / commit 抛异常 /
+  读异常，并计数 commit 与 apply 调用。
+- `FakeUnpairEffectPort.kt`：新增 `removalError` 注入（调用前异常 / 可能提交后异常 /
+  未分类异常）。
+- `UnpairAndroidIsolationBatchTest.kt`：19 条，覆盖下列两处边界与四项范围。
+- `UnpairIntegrationContractTest.kt`：修掉一处 always-true 编译告警。
+
+## 二、两处边界（Codex 点名，本批已补）
+
+边界 1（闸门保存的不是统一状态机事务）：新 `UnpairTransactionCoordinator` +
+`PreferencesUnpairStateStore` 保存完整 `UnpairState`。测试证明：请求被 `ACCEPTED` 后窗口内
+重建 → `onRestore` 把 phase 提到 `AWAITING_STRONG`、acceptance 保持 `IN_FLIGHT`、
+`requestMayHaveBeenSent == true`、operationId/openedAtMillis 原样保留；此时喂一条
+`BONDED_CONFIRMED` 瞬时读数**不结案**（phase 仍是 AWAITING_STRONG、deferred 为空、
+无 `CHECK_EFFECT_GUARD`）。对照测试证明 `NONE_CONFIRMED` 仍能正常收口成 REMOVED，
+说明守卫不是被"冻死"。另有编排顺序断言：落盘 → 端口 → 再落盘，次序不可换。
+
+边界 2（端口异常要保留"可能已提交"）：四态 `NOT_CALLED / REJECTED / ACCEPTED / UNKNOWN`
+分别返回 `NOT_SAVED / PROCEEDED / PROCEEDED / SUBMISSION_UNKNOWN`，不许合并成布尔。
+假端口注入三类异常：`RemovalSubmissionException(NOT_CALLED)`（调用前，可说"没执行"）、
+`RemovalSubmissionException(UNKNOWN)`（可能提交后）、普通 `RuntimeException`（未分类，
+保守按 UNKNOWN 而非 NOT_CALLED）。最后一类断言：不显示"本次没有执行解绑"、
+`store.read()` 仍有恢复依据且 acceptance=IN_FLIGHT、异常不外泄。旧 `RecoveryRecordGate`
+同样补上异常收口。
+
+## 三、四项批准范围的落地与**证据边界**
+
+1) 真实 `SharedPreferences` 编码／写入结果与重建读取 —— **已在接口契约层验证**：
+   `IsolatedAndroidSharedPreferences` 实现的是 Android 框架自己的
+   `android.content.SharedPreferences` 接口（不是自定义 `StringPreferences`），
+   驱动真实生产类 `AndroidStringPreferences` + `PreferencesUnpairStateStore`。
+   验证：`putStringBlocking` 走同步 `commit()`（apply 调用数为 0）、commit 返回 false 与
+   commit 抛异常都传播为写失败且端口零调用、换新的 `AndroidStringPreferences` 实例可完整读回。
+   **未验证**：Framework `SharedPreferencesImpl` 的磁盘落盘、跨进程文件锁、apply 异步语义。
+   Codex 特别提醒的"写失败后内存与磁盘是否都保留旧值"：本批用一条测试**显式证明两种隔离
+   假件语义相反**（`FailingStringPreferences` 失败不覆盖；JDK 代理假件因
+   `edit().putString()` 先改内存、`commit()` 后返回 false，内存已被改写），
+   因此两者都不得外推到真实 Android。此条单独记录，需另行验证。
+
+2) 真实 Service 创建／销毁／重建时的状态协调 —— **只验证了编排层顺序契约**：
+   测试模拟 onCreate 读回 → onDestroy 丢弃内存实例（磁盘状态不受影响）→ 重建后再读回，
+   断言两次都按统一模型接回"可能处理中"，不误报已解绑/未执行。
+   **未验证**：真实 `android.app.Service` 组件生命周期回调（`onCreate/onDestroy/onStartCommand`）。
+   纯 JVM 且无 Robolectric / instrumentation / 设备时无法实例化 Service；本批不冒充。
+   源码级断言同时确认测试配置里没有 `AncsConnectionService(` 或 `import android.app.Service`。
+
+3) 四语言实际 UI 映射 —— **已验证实际渲染文本**：`UnpairOutcomeRenderer.render()` 经
+   `UnpairStringProvider` 解析四语 `strings.xml` 真实模板、替换 `%1$s` 为设备名，断言
+   四语下"未提交"明说"没有执行 / was not performed / no se ejecutó / pas été exécutée"，
+   "可能已提交"两类都明说可能已提交且**不含**"没有执行"，三者互不相同、占位符不残留；
+   `PROCEEDED / REFUSED` 不弹提示。
+   **未验证**：生产 UI 的 `Context.getString` 取串调用（未接线，见下）。lint 新增 1 条
+   `UnusedResources: R.string.unpair_device_submission_unknown`，正是"新增映射点尚未接线"
+   的诚实证据。
+
+4) 测试配置不可能走到旧真实 `BondRemover` 路径 —— **已源码级验证**：
+   扫描 `app/src/test` 全部 .kt（去块注释、行注释、字符串字面量后），断言零
+   `import ...BondRemover`、零 `MainViewModel(`、零 `AncsConnectionService(` /
+   `import android.app.Service`、零 `removeBond(` 调用；隔离夹具端口类型强制为
+   `FakeUnpairEffectPort`；新边界类全是纯 Kotlin、无 `import android.` / `BluetoothDevice`；
+   生产 `MainViewModel` 旧路径 `BondRemover.removeBond(target)` 与
+   `if (!repository.beginBondRemoval(address))` 仍在（未删除、未接线）。
+
+## 四、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+- `build-i.ps1 -Task verify` → BUILD SUCCESSFUL，exit=0。
+- 独立计数：**75 套件 / 764 用例 / 0 失败 / 0 错误 / 0 跳过**（745 → 764，本批 +19）。
+- lint：0 Error / **79 Warning**（78 → 79，+1 为未接线的新资源 UnusedResources）。
+- compileDebugUnitTestKotlin 无 `w:` 告警。
+- 变异检验（apply N → 跑全量 → 立刻 revert → grep MUTATION 无残留）：
+    ㉑ 统一事务没落盘也继续动系统 → **2 红**
+    ㉒ 端口异常重新外泄 → **3 红**
+    ㉓ `SUBMISSION_UNKNOWN` 误映射成"未提交" → **3 红**
+    ㉔ 统一 Store 丢掉 acceptance（退回旧式默认确定性）→ **4 红**
+  全部 revert 干净，最终 clean verify = 764/0，`grep -rn MUTATION app/src` 无残留；
+  `mutate_unpair.py` 修正 ⑱ 锚点并新增 21/22/23/24；mut-backup 已清空。
+
+## 五、边界与待办
+- 未引入 Robolectric / instrumentation / androidTest，未改 `app/build.gradle.kts`，
+  未安装测试包、未调用真实 `removeBond`、未清数据、未删除配对、未 commit（HEAD 仍 ab012b8）。
+- 新闸门/编排器/映射点**仍未接线**到生产 UI 与真实解绑链路；生产仍走
+  `MainViewModel.unpairDevice → BondRemover.removeBond`。
+- 明确留给后续隔离环境验证的三项（本批未验证，不得冒充）：
+  ① Framework `SharedPreferencesImpl` 的磁盘落盘与写失败后内存/磁盘一致性；
+  ② 真实 `android.app.Service` 组件生命周期；
+  ③ 生产 UI 的 `Context.getString` 取串。
+  若确需这些验证，需按实际测试方案决定是否引入 Robolectric 或使用隔离 instrumentation
+  环境 —— 此项技术决策随本批结果一并提交 Codex 统一复审时裁定。
+- 真实解绑须等该批整体通过并由用户明确授权；验证码接收与长时连接仍单独验收。
+
+──── [v9 隔离集成批·接线前三处修复 + 强制注入边界 + I 盘方案 · 整批一次验收] ────
+依据：Codex《v9 隔离集成批复核结论》（2026-11-10）：JVM 隔离验证有条件通过；
+新编排器暂不能接入真实解绑；把三处状态/测试边界合并成同一集成批次，不再逐处出版本。
+Codex 本轮只读报告，没有修改源码、重跑测试、安装 APK 或操作手机。
+用户决定：继续暂不引入 Robolectric；批准在 I 盘隔离环境准备 Android instrumentation／
+模拟器方案；最小测试依赖可随方案明确列出，不必先迁移整套框架。
+
+## 一、本批落地（新增 2 文件 + 修改 6 文件；未改 build.gradle.kts、未引入任何依赖）
+
+第 1 处（新事务可能覆盖未完成旧事务）：
+- `UnpairTransactionCoordinator.begin()` 现在先 `store.read()`，把 RESTORED 的已恢复状态
+  交给 `UnpairStateModel.onRequestRemoval(existing, ...)` 裁决；模型 refused 时返回
+  `UnpairRunOutcome.REFUSED`，端口零调用、磁盘不动。
+- 编排层再加一道守卫：已有 `isActive` 未完成事务或 `hasPendingEffect` 待执行副作用，
+  一律拒绝新 begin，磁盘恢复依据逐字节保留。
+- 测试分别覆盖：同设备重试、另一设备请求、旧副作用未完成（走模型自身拒绝）、
+  终态无待办可正常开新窗口、ABSENT 才允许开新窗口。
+
+第 2 处（重建与证据处理的写入失败未向调用方表达）：
+- `restore()` / `feed()` 返回新的 `UnpairStepResult`，含 `UnpairStepPersistence` 四态
+  （SAVED / NOT_REQUIRED / NOT_DURABLE / NEEDS_CONFIRMATION）、`executableActions`
+  与 `diagnostic`。`persist()` 统一处理：写返回 false 或抛异常 → NOT_DURABLE，
+  `executableActions` 为空（依赖持久化的 CHECK_EFFECT_GUARD 等一律不放行），
+  内存态与磁盘旧恢复依据都保留，安全恢复责任不丢。
+- 测试覆盖 restore 写失败／抛异常、feed 写失败／抛异常（含待执行副作用保留）、
+  以及写成功时才放行 CHECK_EFFECT_GUARD。
+
+第 3 处（未知或损坏格式不能静默变空事务）：
+- `UnpairStateStore.read()` 改为返回三态 `UnpairStateRead`：
+  ABSENT（确实无记录）／RESTORED（含 migratedFromLegacy 标记）／
+  NEEDS_CONFIRMATION（未知版本、关键字段损坏、读取异常）。
+- `decodeOrThrow()` 严格校验：未知 `u<数字>` 版本直接 NEEDS_CONFIRMATION；
+  当前版本字段不足 22 项、phase/acceptance/deferred 枚举非法、数值字段不可解析、
+  flag 非法、活动事务缺目标地址，一律 NEEDS_CONFIRMATION；
+  只有「无版本前缀且首段是合法 phase」的已知旧格式才按缺省值迁移并标记。
+  读不出来时不清磁盘、`begin()` 返回新增 `UnpairRunOutcome.UNREADABLE_STATE`，
+  `restore()` 返回 NEEDS_CONFIRMATION 且无可执行动作。
+- 新增四语 `unpair_device_state_unreadable`（"没能读取上次记录、旧记录已保留、
+  请确认配对状态"），映射为 `UnpairOutcomeMessage.UNREADABLE_STATE`，
+  与"未提交"文案明确区分，绝不谎称"没有执行解绑"。
+- 测试覆盖正常往返、已知旧格式迁移、未知新版本、截断、非法 phase、非法数值、
+  非法 acceptance、非法 flag、非法 deferred.effect、活动事务缺地址、读异常。
+
+强制注入边界（Codex 指出仅靠源码搜索不足以证明未来配置不会走真实路径）：
+- 新增 `IsolatedUnpairHarness`（test）：构造参数只接受具体 `FakeUnpairEffectPort`，
+  不暴露 `UnpairEffectPort` 接口重载；所有编排器经 `coordinator()` /
+  `coordinatorOver()` / `rebuiltCoordinator()` 创建；`assertInjectionBoundary()`
+  用反射断言构造入口参数集合不含接口类型、只含假实现。编译期类型封闭 +
+  运行时反射断言 + 源码扫描作为补充证据（不再把源码搜索当唯一证明）。
+
+I 盘隔离方案（仅准备，未搭环境）：
+- `I:\WorkBuddy\android-isolation\PLAN.txt`。只读核实：SDK 在 I:\Android\sdk，
+  已有 cmdline-tools/23.0+latest、platform-tools（adb）、platforms android-34/36、
+  build-tools 34.0.0/36.0.0；缺 emulator/ 与 system-images/；无现有 AVD；
+  `adb devices` 有一台真机 R5CN90NXD3B（明确排除，不安装到现有手机）。
+- 方案明确列出可选最小 SDK 组件与 instrumentation 依赖（emulator、
+  system-images;android-34;google_apis;x86_64、androidx.test:runner/rules/ext:junit/core），
+  以及 testInstrumentationRunner 一处构建改动；全部**待批准后才加**，本批未引入。
+- 三类证据分别记录：A 真实 SharedPreferences 落盘、B 真实 Service 生命周期、
+  C 生产 UI 取串；证据文件路径已规划，文件目前均不存在。
+- 明确不冒充：未创建 AVD、未装 SDK 组件、未启动模拟器、未装 APK、
+  未跑 instrumentation、未引入 Gradle 依赖、未碰真机。
+
+## 二、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+- `build-i.ps1 -Task verify` → BUILD SUCCESSFUL，exit=0。
+- 独立计数：**76 套件 / 782 用例 / 0 失败 / 0 错误 / 0 跳过**（764 → 782，本批 +18）。
+- lint：0 Error / **80 Warning**（79 → 80，+1 = 新增且未接线的
+  `R.string.unpair_device_state_unreadable` UnusedResources）；
+  compileDebugUnitTestKotlin 无 `w:` 告警。
+- 变异检验（apply → 全量 → 立刻 revert → grep MUTATION 无残留）：
+    ㉕ begin() 又把 null 交给模型 → **1 红**（活动事务另有一道守卫挡住，
+      只有"旧副作用未完成靠模型拒绝"这一条敏感，如实记录，不夸大）
+    ㉖ 写失败误报 SAVED 并放行副作用 → **4 红**
+    ㉗ 未知版本静默降级 → **1 红**
+    ㉘ 偷偷开放接受 UnpairEffectPort 接口的构造重载 → **1 红**
+  全部 revert 干净，最终 clean verify = 782/0，`grep -rn MUTATION app/src` 无残留；
+  `mutate_unpair.py` 新增 25/26/27/28，并新增 HARNESS 目标路径。
+- 工具健康度（如实记录）：历史变异 ④⑨⑬⑰ 的锚点因早期 feedReading 重构已失效
+  （count=0），本批未使用；其余 1–3、5–8、10–12、14–16、18–28 锚点均唯一有效。
+  这些历史锚点不影响本批结论，但若要全量回归变异库需另行修复。
+
+## 三、边界与待办
+- 未引入 Robolectric / instrumentation / androidTest，未改 `app/build.gradle.kts`，
+  未创建 AVD，未安装测试包，未调用真实 `removeBond`，未清数据、未删除配对、
+  未接线生产链路，未 commit（HEAD 仍 ab012b8；新增文件仍未跟踪）。
+- 生产旧真实路径 `MainViewModel.unpairDevice → BondRemover.removeBond` 保持原样；
+  新编排器/映射点仍未接生产 UI 与真实解绑链路。
+- 明确留给隔离 instrumentation 环境验证的三项（本批未验证，不得冒充）：
+  ① Framework `SharedPreferencesImpl` 磁盘落盘及写失败后内存/磁盘一致性；
+  ② 真实 `android.app.Service` 组件生命周期；③ 生产 UI 的 `Context.getString` 取串。
+- 待 Codex 统一复审裁定：是否按 I 盘方案引入最小 SDK 组件与 instrumentation 依赖；
+  以及 instrumentation 侧须沿用同样类型级强制假端口夹具。
+- 真实解绑须等该批整体通过并由用户明确授权；验证码接收与长时连接继续单独验收。
+
+──── [v9 接线前三处遗留问题 + 隔离测试准备 · 合并交付、统一复审一次] ────
+依据：Codex《v9 隔离集成批·整体结论》（2026-11-10）：本批部分通过，暂不批准接入真实
+解绑链路；三处接线前问题与隔离测试准备合并成一批处理，不再逐条出版本；下次合并交付、
+统一复审一次。Codex 本轮只读核对源码与已有报告（76 套件/782 用例/0 失败），没有独立重跑、
+没有操作设备。
+
+## 一、三处接线前问题（整批一次修完）
+
+第 1 处（空白记录被当成没有旧事务）：
+- `PreferencesUnpairStateStore.read()`：只有 `getString` 返回 null（键确实不存在）才
+  `ABSENT`；已存在但空串/全空白 → `NEEDS_CONFIRMATION("blank transaction record")`，
+  原始记录原样保留。
+- 解码新增「当前版本必填字段非空」校验：`MANDATORY_FIELD_INDICES` 为 0..21 中除
+  1（address）与 19（deferred.address）外的全部索引 —— 这两项 encode 本就允许写空串。
+  当前版本任一必填字段为空 → `NEEDS_CONFIRMATION("empty mandatory field at <i>")`；
+  旧格式（无版本前缀、首段合法 phase）仍按受控缺省值迁移并标 `migratedFromLegacy`。
+- 验收测试：只有键不存在/为 null 才 ABSENT；空串、空格、Tab、换行等 5 种空白记录全部
+  NEEDS_CONFIRMATION，原始记录逐字节保留，`begin()` 返回 `UNREADABLE_STATE`、端口零调用；
+  20 个必填索引逐一置空都判损坏；两个可选地址字段为空仍合法；旧格式迁移与当前版本严格性
+  对照测试。
+
+第 2 处（读旧记录→写新记录缺并发保护）：
+- `UnpairStateStore` 接口新增 `fun <T> serialized(block: () -> T): T`；
+  新增 `UnpairTransactionMutexes`：以底层 `StringPreferences` 后端为弱键共享
+  `ReentrantLock`。同一后端的多个 Store 实例共用一把锁，不同后端不互相阻塞。
+- `UnpairTransactionCoordinator.begin/restore/feed` 整段操作包进 `store.serialized`，
+  即统一单写入者 / 共享互斥边界。两个编排器并发时，后到者必定读到前者已落盘的事务，
+  被「未完成事务不许覆盖」挡住，端口最多被调用一次。
+- 受控并发测试：闩锁同时放两个编排器（共享同一后端、各持独立 Store 实例），
+  断言 1 个 PROCEEDED + 1 个 REFUSED、端口恰好 1 次、恢复依据非空且 acceptance=IN_FLIGHT；
+  另做 12 轮重复并发验证，另有「同后端共享锁 / 异后端不阻塞」的阻塞闩锁测试。
+  证据边界：这是隔离 JVM 中共享同一后端的并发模型，**不等于真机 Service 并发已验证**。
+
+第 3 处（写失败后动作接口可被误用）：
+- `UnpairStepResult` 由 data class 改为 `class`（internal 构造），**不再公开**原始
+  `UnpairTransition` 与原始 `actions`；唯一动作出口是 `executableActions`。
+  其余只读观察点只暴露状态与诊断（`phase/acceptance/deferred/operationId/openedAtMillis/
+  requestMayHaveBeenSent/refused/reason`）。源码级测试用反射断言 `getTransition/getActions`
+  已不存在、`getExecutableActions` 仍为唯一出口。
+- 新增 `UnpairPendingEffects.execute(step, port)`：生产编排入口只消费 `executableActions`，
+  且再次校验 `persistence == SAVED`；写失败/读不出来时恒返回空列表，
+  `forgetDevice`/`restoreConnection` 一次都不会被调用；写成功才放行
+  `CHECK_EFFECT_GUARD` 并执行对应端口动作。
+- 行为测试：写返回 false 与写抛异常两条路径下，经该入口执行后 `forgets()==0 && restores()==0`
+  且待执行副作用仍在内存态；写成功对照测试 `forgets()==1`。
+
+假端口隔离结论（按 Codex 意见如实收紧措辞）：`IsolatedUnpairHarness` 只能证明**经它构造的**
+JVM 测试采用假端口，不能仅凭它证明未来所有 Android 测试配置都绝不可能触及旧真实路径。
+已更新夹具 KDoc 与源码扫描测试命名：`source scan supplements the type level fake port boundary`，
+源码扫描降级为补充证据。生产旧路径 `MainViewModel.unpairDevice → BondRemover.removeBond`
+仍在、未接线；instrumentation 侧须建立同等强制边界（已写入 I 盘方案）。
+
+## 二、I 盘隔离测试准备（仅方案，未搭环境、未装依赖、未碰真机）
+- 更新 `I:\WorkBuddy\android-isolation\PLAN.txt`（6.1 KB）。按 Codex 本轮决定写明：
+  采用隔离模拟器 + 最小 instrumentation 依赖、继续暂不引入 Robolectric；
+  SDK/AVD/缓存/临时/测试产物全部重定向 I 盘（`I:\WorkBuddy\android-isolation\` 下的
+  avd / .android / gradle-home / tmp / test-artifacts），构建配置只增加必要测试项。
+- 只读核实（本批未变更环境）：ANDROID_HOME=I:\Android\sdk；已有 cmdline-tools/23.0+latest、
+  platform-tools(adb)、platforms android-34/36、build-tools 34/36；缺 emulator/ 与
+  system-images/；无现有 AVD；`adb devices` 有一台真机 R5CN90NXD3B（明确排除）。
+- 执行约束写入方案：仅对 `emulator-*` 设备安装与测试，严禁对 R5CN90NXD3B 安装或发指令；
+  instrumentation 强制假端口、不得调用真实 `removeBond`；三类证据 A/B/C 分别记录；
+  **磁盘写失败若无法安全可重复注入即标「未验证」，不得用正常写入替代、不得由 JVM 假件外推**；
+  只有完成隔离验证并再次获得用户明确授权才做真实解绑测试。
+- 进度口径：仍是内部开发候选；未接入的新编排代码不能算已修复用户正在使用的解绑流程，
+  不能据此宣布可进 Beta。验证码接收与长时连接仍单独验收。
+- 明确不冒充：未创建 AVD、未安装 SDK 组件、未启动模拟器、未装 APK、未跑 instrumentation、
+  未引入任何 Gradle 依赖、未向真机发指令；三份证据文件目前均不存在。
+
+## 三、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+- `build-i.ps1 -Task verify` → BUILD SUCCESSFUL，exit=0。
+- 独立计数：**77 套件 / 794 用例 / 0 失败 / 0 错误 / 0 跳过**（782 → 794，本批 +12）。
+- lint 0 Error / 80 Warning（与上批相同，本批未新增资源）；compileDebugUnitTestKotlin
+  无 `w:` 告警。
+- 变异检验（apply → 全量 → 立刻 revert → grep MUTATION 无残留）：
+    ㉙ 空白记录又当 ABSENT → **1 红**
+    ㉚ 当前版本必填字段为空又放行 → **2 红**
+    ㉛ begin 撤掉共享锁 → **2 红**（两条并发测试都抓到，证明不是假绿）
+    ㉜ 写失败又放行原始动作 → **5 红**
+  全部 revert 干净，最终 clean verify = 794/0；`mutate_unpair.py` 新增 29/30/31/32。
+- 工具健康度（如实记录）：历史变异 ④⑨⑬⑰ 锚点因早期 feedReading 重构仍失效（count=0），
+  本批未使用；其余 1–3、5–8、10–12、14–16、18–32 锚点唯一有效。全量回归变异库需另行修复这四条。
+- HEAD 仍 `ab012b8`，未 commit；新增文件仍未跟踪（版本收口未完成）。
+
+## 四、边界与待办
+- 未引入 Robolectric / instrumentation / androidTest，未改 `app/build.gradle.kts`，
+  未创建 AVD、未安装测试包、未调用真实 `removeBond`、未清数据、未删除配对、未接线生产链路。
+- 新编排器/映射点仍未接生产 UI 与真实解绑链路；真实解绑须等隔离验证整体通过并由用户明确授权。
+- 待 Codex 统一复审：三处修复是否认可；隔离方案的最小依赖与执行时机是否批准；
+  instrumentation 侧强制假端口边界的落地方式。
+
+================================================================================
+v10 统一复审两处修复 + 隔离环境准备（2026-11-10，整批一次验收）
+================================================================================
+
+【触发】Codex《统一复审结论：部分通过，仍需修两处；暂不接入真实解绑链路》
+
+一、第 1 处：新执行入口跳过了真正的副作用守卫
+上一版 `UnpairPendingEffects.execute()` 见 CHECK_EFFECT_GUARD 直接调端口，把
+「需要检查」读成「检查完了」。现在整条链路改为五步，顺序即契约：
+
+  ① 持久化门禁：`step.isDurable`（SAVED / NOT_REQUIRED）才继续；
+     NOT_DURABLE（写失败）/ NEEDS_CONFIRMATION（读不出来）→ 端口零调用。
+  ② 在 `store.serialized` 内**重读可靠事务**，票据必须 `belongsToDurable`：
+     `state.deferred.ticket() == ticket` 且 `state.operationId/address` 一致。
+     迟到的旧动作不许借新状态的名义执行（→ IDENTITY_MISMATCH，连读数都不发起）。
+  ③ 先造 `BondReadRequest`（新增 `BondReadRequestFactory`）再 `port.readBond`，
+     读数必须能证明"就是这一次读取"（`belongsTo(expected)` 比 requestId/instanceId）。
+  ④ `UnpairGuardEvaluator.evaluate(guard, ticket, reading, context, expected)`
+     必须 == SATISFIED，否则 GUARD_BLOCKED、端口零调用。
+  ⑤ 才调 forgetDevice / restoreConnection，并按端口结果分：
+     FORGOTTEN/ABSENT → DONE；SKIPPED_* → PORT_SKIPPED；FAILED/抛异常 → PORT_FAILED。
+
+返回值由 `List<UnpairAction>` 改为 `UnpairEffectExecution`（七态
+NOTHING_TO_DO / NOT_DURABLE / IDENTITY_MISMATCH / GUARD_BLOCKED / PORT_SKIPPED /
+PORT_FAILED / DONE）。`succeeded` 只在 DONE 为真，`portCalled` 供断言
+"守卫前没动手"。**CHECK_EFFECT_GUARD 不再等价于"守卫已通过"。**
+
+二、第 2 处：共享锁按包装对象加锁，不是按底层存储
+`AndroidStringPreferences` 是薄包装，同一个 `SharedPreferences` 能造多个包装，
+上一版各拿一把锁 = 没有互斥。现在：
+- `StringPreferences` 新增 `storageIdentity`（默认 `this`）；
+- `AndroidStringPreferences` 覆写为**底层 `SharedPreferences` 实例**（可显式传入钉住）；
+- `UnpairTransactionMutexes` 由 `WeakHashMap<StringPreferences, …>` 改为
+  `WeakHashMap<Any, …>`，`forBackend(backend) = forIdentity(backend.storageIdentity)`，
+  另加 `forIdentity(identity)`。
+- **跨进程明确不保护**：KDoc 与方案里都写明"仅进程内，不得称为跨进程保护"。
+
+三、新增测试（`UnpairEffectGuardBatchTest`，17 例）+ 改 3 例旧测
+守卫真核对：无读数→GUARD_BLOCKED(INCONCLUSIVE)；又配上了→CONTRADICTED；
+切到别的设备→TARGET_SUPERSEDED；暂停→PAUSED_BY_USER；序号对不上的读数→INCONCLUSIVE；
+补连必须有 BONDED_CONFIRMED；配对没了不许凭空补连→CONTRADICTED。
+不算成功：端口 FAILED / SKIPPED / 抛异常 三条独立断言 `succeeded == false`。
+票据归属：磁盘事务被换掉→IDENTITY_MISMATCH 且读数零发起；记录读不出来→NOT_DURABLE。
+锁身份：同一 `SharedPreferences` 的两个包装→同一把锁（闩锁证明持锁期间竞争者进不来、
+释放后进得去）；不同底层存储→互不阻塞；同存储跨包装写读一致。
+旧测改动：3 处 `execute()` 调用升级到新签名；"成功路径"那条同时补了读数与
+`ForgetOutcome.FORGOTTEN` —— 它上一版能在"没读数 + 端口默认 FAILED"的情况下通过，
+正是守卫没被核对的直接证据。
+
+四、隔离环境准备（Codex 批准，可与修复并行；本批真做了）
+- 已装 SDK 组件（此前缺失，全在 I 盘）：`emulator` 1.1 GB、
+  `system-images;android-34;google_apis;x86_64` 4.2 GB。
+- `emulator -accel-check` → WHPX(10.0.26300) installed and usable。
+- AVD `shuangqiao_iso` 已建，AVD home 钉在 `I:\WorkBuddy\android-isolation\avd`，
+  `-list-avds` 能列出；`.android` / `tmp` / `gradle-home` / `test-artifacts` 四目录已建。
+- Gradle 依赖只加两项（`androidx.test:runner:1.6.2`、`androidx.test.ext:junit:1.2.1`），
+  已用 `:app:dependencyInsight --configuration debugAndroidTestCompileClasspath` 实测
+  BUILD SUCCESSFUL、runner 出现在该 configuration 上 —— 是解析验证，不是推断。
+  原方案列过的 rules/core 本批**没加**：没有用到它们的测试之前加属于"加了却无法验证"。
+- `PLAN.txt` 已改写为"环境已就绪"版本，含启动命令与五条强制约束。
+
+五、验证（清空 test-results 后独立解析 XML，不信 Gradle 自报）
+- `build-i.ps1 -Task verify` → exit=0（连跑 3 次全绿，最后一跑在加完依赖之后）。
+- 独立计数：**78 套件 / 811 用例 / 0 失败 / 0 错误 / 0 跳过**（794 → 811，本批 +17）。
+- lint 0 Error / **80 Warning**（与上批相同）；编译 `w:` 告警 0。
+- 变异检验（apply → 全量 → 立刻 revert → grep MUTATION 无残留）：
+    ㉝ execute 不核对守卫结论 → **6 红**（6 条守卫测试全中）
+    ㉞ 端口 FAILED 报成 DONE → **2 红**
+    ㉟ 锁回到按包装对象加锁 → **1 红**（只有新增的"两个包装同一把锁"能抓到；
+        旧的"同后端共享锁"测试用 FailingStringPreferences，身份恰等于包装本身，
+        所以它抓不到——正是 Codex 说的那处盲区）
+    ㊱ 跳过票据归属核对 → **1 红**
+  全部 revert 干净，最终 clean verify = 811/0；mutate_unpair.py 加 33/34/35/36。
+- 历史变异 ④⑨⑬⑰ 锚点仍失效（count=0），本批未用；全量回归变异库仍需另行修复。
+- HEAD 仍 `ab012b8`，未 commit。
+
+六、明确没做的事（不冒充）
+- 未启动模拟器、未装 APK、**未编写也未运行任何 instrumentation 测试**、
+  未向真机 R5CN90NXD3B 发任何指令、未取得任何 Android 运行时证据
+  （真实 SharedPreferences 落盘 / Service 生命周期 / Context.getString 取串全部仍未验证，
+  三份 evidence 文件不存在）。
+- 未接线生产解绑链路；旧路径 `MainViewModel.unpairDevice → BondRemover.removeBond` 原样。
+- 未 commit、未出包。
+
+七、待 Codex 裁定
+- 两处修复是否认可（尤其：允许 NOT_REQUIRED 也执行副作用这一处，理由是锁内重读已证明
+  票据属于磁盘上的可靠事务，本次不改盘不代表依据不可靠）。
+- 锁身份取"底层 SharedPreferences 实例"是否足够（是否需要再加文件名常量做双保险）。
+- 隔离环境已就绪，下一步是否批准编写并运行"强制假端口"的 instrumentation 测试
+  （只跑 emulator-*，不碰真机、不调真实 removeBond）。
+- 真实解绑仍须等隔离验证整体通过 + 用户明确授权。

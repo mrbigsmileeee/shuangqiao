@@ -20,6 +20,21 @@ class ResolvedNotificationDispatcherTest {
     }
 
     @Test
+    fun `disabled automatic copying still records and notifies`() {
+        val calls = mutableListOf<String>()
+        val dispatcher = ResolvedNotificationDispatcher(
+            recordStep = { calls += "record" },
+            copyStep = { calls += "copy:$it" },
+            notifyStep = { calls += "notify" },
+            shouldCopyOtp = { false },
+        )
+
+        dispatcher.dispatch(resolved(otp = "246813"))
+
+        assertEquals(listOf("record", "notify"), calls)
+    }
+
+    @Test
     fun `record failure does not block copy or notification`() {
         val calls = mutableListOf<String>()
         val dispatcher = ResolvedNotificationDispatcher(

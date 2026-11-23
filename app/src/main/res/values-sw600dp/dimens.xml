@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 平板 / 大屏（最小宽度 >= 600dp）：更大的留白与卡片间距，内容列限宽 600dp 居中。 -->
+<resources>
+    <!--
+        sw600dp 保证窗口宽度 >= 600dp，故此处定宽 600dp 在任何 sw600dp 窗口下都不会溢出。
+        说明：android:maxWidth 只被 TextView / ImageView 等单 View 读取，LinearLayout /
+        FrameLayout 的 onMeasure 不读取该属性，因此限宽用“定宽 + 居中”实现，而非 maxWidth。
+    -->
+    <dimen name="content_max_width">600dp</dimen>
+
+    <dimen name="app_bar_min_height">80dp</dimen>
+    <dimen name="app_bar_padding_start">32dp</dimen>
+    <dimen name="app_bar_padding_end">24dp</dimen>
+    <dimen name="app_bar_padding_vertical">12dp</dimen>
+
+    <dimen name="content_horizontal_padding">32dp</dimen>
+    <dimen name="content_padding_bottom">32dp</dimen>
+    <dimen name="history_item_spacing">12dp</dimen>
+
+    <dimen name="onboarding_padding">40dp</dimen>
+    <dimen name="onboarding_primary_margin_top">28dp</dimen>
+
+    <dimen name="home_header_padding_top">20dp</dimen>
+    <dimen name="home_header_padding_bottom">12dp</dimen>
+    <dimen name="home_status_card_min_height">216dp</dimen>
+    <dimen name="home_latest_otp_min_height">200dp</dimen>
+    <dimen name="home_card_padding">28dp</dimen>
+    <dimen name="home_card_spacing">20dp</dimen>
+    <dimen name="home_history_section_margin_top">24dp</dimen>
+    <dimen name="home_empty_padding">32dp</dimen>
+</resources>

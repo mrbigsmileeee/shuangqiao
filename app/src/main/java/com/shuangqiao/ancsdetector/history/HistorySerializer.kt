@@ -6,7 +6,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 
 object HistorySerializer {
-    const val VERSION: Byte = 1
+    const val VERSION: Byte = 2
 
     private val MAGIC = byteArrayOf('S'.code.toByte(), 'Q'.code.toByte(), 'H'.code.toByte(), '1'.code.toByte())
     private const val MAX_RECORDS = HistoryStore.MAX_RECORDS
@@ -28,6 +28,7 @@ object HistorySerializer {
                     output.writeNullableString(record.otp)
                     output.writeLong(record.timestampMillis)
                     output.writeByte(record.kind.ordinal)
+                    output.writeBoolean(record.pinned)
                 }
             }
             bytes.toByteArray()
@@ -39,7 +40,8 @@ object HistorySerializer {
             val magic = ByteArray(MAGIC.size)
             input.readFully(magic)
             require(magic.contentEquals(MAGIC)) { "Wrong history magic" }
-            require(input.readByte() == VERSION) { "Unsupported history version" }
+            val version = input.readByte()
+            require(version == 1.toByte() || version == 2.toByte()) { "Unsupported history version" }
 
             val count = input.readInt()
             require(count in 0..MAX_RECORDS) { "Invalid history count: $count" }
@@ -56,6 +58,8 @@ object HistorySerializer {
                     HistoryKind.MESSAGE.ordinal -> HistoryKind.MESSAGE
                     else -> HistoryKind.MESSAGE
                 }
+                // v1 history (written by older builds) has no pinned flag; default to false.
+                val pinned = if (version >= 2) input.readBoolean() else false
                 HistoryRecord(
                     id = id,
                     appIdentifier = appIdentifier,
@@ -65,6 +69,7 @@ object HistorySerializer {
                     otp = otp,
                     timestampMillis = timestampMillis,
                     kind = kind,
+                    pinned = pinned,
                 )
             }
         }
